@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { ZodError } from 'zod';
 import { AppError, formatErrorPayload } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
@@ -30,6 +31,18 @@ export function errorHandler(err, _req, res, _next) {
     res
       .status(400)
       .json(formatErrorPayload('VALIDATION_ERROR', 'Request validation failed', err.issues));
+    return;
+  }
+
+  if (err instanceof mongoose.Error.CastError) {
+    res.status(400).json(formatErrorPayload('INVALID_ID', `Invalid identifier for ${err.path}`));
+    return;
+  }
+
+  if (err instanceof mongoose.Error.ValidationError) {
+    res
+      .status(400)
+      .json(formatErrorPayload('VALIDATION_ERROR', 'Model validation failed', err.errors));
     return;
   }
 
