@@ -1,8 +1,11 @@
 import mongoose from 'mongoose';
 import { z } from 'zod';
+import { selectSuspectDeploys, SUSPECT_WINDOW_MS } from '../domain/suspectDeploys.js';
 import { AppError } from '../lib/errors.js';
+import { Deploy } from '../models/Deploy.js';
 import { Incident } from '../models/Incident.js';
 import { Service } from '../models/Service.js';
+import { serializeDeploy } from './deploysService.js';
 
 export const listIncidentsQuerySchema = z.object({
   status: z.enum(['open', 'resolved']).optional(),
@@ -119,9 +122,18 @@ export async function getIncidentById(id) {
     throw new AppError(404, 'INCIDENT_NOT_FOUND', 'Incident not found');
   }
 
-  const service = await Service.findById(doc.serviceId)
-    .select({ name: 1, url: 1, state: 1 })
-    .lean();
+  const windowStart = new Date(doc.startedAt.getTime() - SUSPECT_WINDOW_MS);
+  const [service, deploys] = await Promise.all([
+    Service.findById(doc.serviceId).select({ name: 1, url: 1, state: 1 }).lean(),
+    Deploy.find({
+      serviceId: doc.serviceId,
+      deployedAt: { $gte: windowStart, $lte: doc.startedAt },
+    })
+      .sort({ deployedAt: -1 })
+      .lean(),
+  ]);
+
+  const { suspect, otherDeploys } = selectSuspectDeploys(deploys, doc.startedAt, doc.serviceId);
 
   return {
     ...serializeIncident(doc, service),
@@ -133,5 +145,7 @@ export async function getIncidentById(id) {
           state: service.state,
         }
       : null,
+    suspectDeploy: suspect ? serializeDeploy(suspect) : null,
+    precedingDeploys: otherDeploys.map(serializeDeploy),
   };
 }

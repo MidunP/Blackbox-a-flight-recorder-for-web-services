@@ -11,6 +11,7 @@ const env = parseEnv();
 const eventBus = createEventBus();
 const app = createApp({
   adminKey: env.ADMIN_KEY,
+  webhookSecret: env.DEPLOY_WEBHOOK_SECRET,
   allowPrivateTargets: env.ALLOW_PRIVATE_TARGETS,
   eventBus,
 });

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AppError } from '../lib/errors.js';
 import { resolveAndValidateTarget } from '../lib/urlGuard.js';
 import { Check } from '../models/Check.js';
+import { Deploy } from '../models/Deploy.js';
 import { Incident } from '../models/Incident.js';
 import { Service } from '../models/Service.js';
 
@@ -169,7 +170,11 @@ export async function deleteService(id) {
   if (!deleted) {
     throw new AppError(404, 'SERVICE_NOT_FOUND', 'Service not found');
   }
-  await Promise.all([Check.deleteMany({ serviceId: id }), Incident.deleteMany({ serviceId: id })]);
+  await Promise.all([
+    Check.deleteMany({ serviceId: id }),
+    Incident.deleteMany({ serviceId: id }),
+    Deploy.deleteMany({ serviceId: id }),
+  ]);
 }
 
 /**

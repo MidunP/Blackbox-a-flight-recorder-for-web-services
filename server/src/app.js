@@ -1,5 +1,6 @@
 import express from 'express';
 import { createEventBus } from './lib/eventBus.js';
+import { createDeploysRouter } from './routes/deploysRoutes.js';
 import { createEventsRouter } from './routes/eventsRoutes.js';
 import { healthRouter } from './routes/healthRoutes.js';
 import { incidentsRouter } from './routes/incidentsRoutes.js';
@@ -10,6 +11,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
  * Creates the Express application without binding a network port.
  * @param {{
  *   adminKey?: string,
+ *   webhookSecret?: string,
  *   allowPrivateTargets?: boolean,
  *   lookupFn?: Function,
  *   eventBus?: ReturnType<typeof createEventBus>
@@ -21,6 +23,10 @@ export function createApp(options = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.locals.eventBus = eventBus;
+
+  // Mount deploy webhooks before express.json() so HMAC verification reads raw socket bytes.
+  app.use('/api/deploys', createDeploysRouter({ webhookSecret: options.webhookSecret, eventBus }));
+
   app.use(express.json({ limit: '1mb' }));
 
   app.use('/api/health', healthRouter);
