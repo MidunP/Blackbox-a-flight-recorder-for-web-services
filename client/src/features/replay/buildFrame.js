@@ -29,8 +29,12 @@ export function sortReplayEvents(events) {
  * @param {{ initialState?: 'unknown' | 'healthy' | 'failing' | 'down' }} [options]
  */
 export function buildFrame(events, time, options = {}) {
+  return buildSortedFrame(sortReplayEvents(events), time, options);
+}
+
+/** Reuse the timeline sorted by the player across playback ticks. */
+export function buildSortedFrame(sorted, time, options = {}) {
   const targetMs = new Date(time).getTime();
-  const sorted = sortReplayEvents(events);
 
   let state = options.initialState ?? 'unknown';
   let incidentStatus = 'none';

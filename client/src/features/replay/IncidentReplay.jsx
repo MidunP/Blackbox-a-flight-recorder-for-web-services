@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatExactTime } from '../../api/format.js';
 import { LatencyChart } from '../../components/LatencyChart.jsx';
 import { StatusMark } from '../../components/StatusMark.jsx';
-import { buildFrame, sortReplayEvents } from './buildFrame.js';
+import { buildSortedFrame, sortReplayEvents } from './buildFrame.js';
 import styles from './IncidentReplay.module.css';
 
 const SPEED_OPTIONS = [1, 10, 60];
@@ -103,7 +103,7 @@ export function IncidentReplay({ replay }) {
 
   const frame = useMemo(
     () =>
-      buildFrame(sortedEvents, currentTimeMs, {
+      buildSortedFrame(sortedEvents, currentTimeMs, {
         initialState: replay.initialState,
       }),
     [sortedEvents, currentTimeMs, replay.initialState],

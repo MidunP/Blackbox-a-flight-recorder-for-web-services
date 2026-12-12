@@ -23,6 +23,7 @@ import { LiveBanner } from '../../components/LiveBanner.jsx';
 import { ServiceForm } from '../../components/ServiceForm.jsx';
 import { ListSkeleton } from '../../components/Skeleton.jsx';
 import { StatusMark } from '../../components/StatusMark.jsx';
+import { updateHistory } from './liveHistory.js';
 import styles from './ServicePage.module.css';
 
 const RANGE_OPTIONS = [
@@ -51,12 +52,12 @@ export function ServicePage() {
 
   const showSkeleton = useDelayedLoading(loading, 300);
 
+  const rangeMs = (RANGE_OPTIONS.find((r) => r.key === rangeKey) ?? RANGE_OPTIONS[0]).ms;
   const activeRange = useMemo(() => {
-    const opt = RANGE_OPTIONS.find((r) => r.key === rangeKey) ?? RANGE_OPTIONS[0];
     const to = new Date(rangeAnchorMs);
-    const from = new Date(rangeAnchorMs - opt.ms);
+    const from = new Date(rangeAnchorMs - rangeMs);
     return { from, to };
-  }, [rangeKey, rangeAnchorMs]);
+  }, [rangeMs, rangeAnchorMs]);
 
   const loadData = useCallback(
     async (signal, { background = false } = {}) => {
@@ -65,9 +66,8 @@ export function ServicePage() {
       }
       setError(null);
       try {
-        const opt = RANGE_OPTIONS.find((r) => r.key === rangeKey) ?? RANGE_OPTIONS[0];
         const to = new Date();
-        const from = new Date(to.getTime() - opt.ms);
+        const from = new Date(to.getTime() - rangeMs);
         setRangeAnchorMs(to.getTime());
 
         const [svc, chk, dep, inc] = await Promise.all([
@@ -91,7 +91,7 @@ export function ServicePage() {
         }
       }
     },
-    [id, rangeKey],
+    [id, rangeMs],
   );
 
   useEffect(() => {
@@ -111,15 +111,16 @@ export function ServicePage() {
         navigate('/');
         return;
       }
-      if (eventName === 'check.recorded' && payload.service?.id === id && payload.check) {
-        setService(payload.service);
-        setRangeAnchorMs(Date.now());
-        setChecks((prev) => [...prev, payload.check]);
-        return;
-      }
-      if (eventName === 'deploy.recorded' && payload.deploy?.serviceId === id) {
-        setRangeAnchorMs(Date.now());
-        setDeploys((prev) => [...prev, payload.deploy]);
+      const check =
+        eventName === 'check.recorded' && payload.service?.id === id ? payload.check : null;
+      const deploy =
+        eventName === 'deploy.recorded' && payload.deploy?.serviceId === id ? payload.deploy : null;
+      if (check || deploy) {
+        if (check) setService(payload.service);
+        const now = Date.now();
+        setRangeAnchorMs(now);
+        setChecks((prev) => updateHistory(prev, check, 'at', now - rangeMs, now));
+        setDeploys((prev) => updateHistory(prev, deploy, 'deployedAt', now - rangeMs, now));
         return;
       }
       if (
@@ -132,7 +133,7 @@ export function ServicePage() {
         });
       }
     },
-    [id, navigate],
+    [id, navigate, rangeMs],
   );
 
   const connectionState = useLiveEvents({

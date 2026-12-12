@@ -1,3 +1,4 @@
+import { findDemoService } from './demoService.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,11 +33,7 @@ async function resolveServiceId() {
     throw new Error(`Failed to fetch services: HTTP ${res.status}`);
   }
   const data = await res.json();
-  const match = data.services.find((svc) => svc.url.startsWith(demoUrl)) ?? data.services[0];
-  if (!match) {
-    throw new Error('No monitored services found. Register the demo target service first.');
-  }
-  return match.id;
+  return findDemoService(data.services, demoUrl).id;
 }
 
 async function run() {

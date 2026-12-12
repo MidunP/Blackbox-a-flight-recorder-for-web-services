@@ -14,6 +14,7 @@ import { LiveBanner } from '../../components/LiveBanner.jsx';
 import { ListSkeleton } from '../../components/Skeleton.jsx';
 import { Sparkline } from '../../components/Sparkline.jsx';
 import { StatusMark } from '../../components/StatusMark.jsx';
+import { buildSummary } from './buildSummary.js';
 import styles from './OverviewPage.module.css';
 
 const STATE_ORDER = { down: 0, failing: 1, unknown: 2, healthy: 3 };
@@ -26,49 +27,6 @@ function sortServiceIds(services) {
       return a.name.localeCompare(b.name);
     })
     .map((svc) => svc.id);
-}
-
-function buildSummary(services, nowMs) {
-  if (services.length === 0) {
-    return null;
-  }
-
-  const down = services.filter((s) => s.state === 'down');
-  const failing = services.filter((s) => s.state === 'failing');
-  const unknown = services.filter((s) => s.state === 'unknown');
-  const total = services.length;
-
-  if (down.length > 0) {
-    const lead = down[0];
-    const verb = down.length === 1 ? 'is' : 'are';
-    const since = lead.failureStart ? formatDuration(lead.failureStart, nowMs) : '0 s';
-    return {
-      title: `${down.length} of ${total} ${total === 1 ? 'service' : 'services'} ${verb} down`,
-      subtitle: `${lead.name} has been down for ${since}`,
-    };
-  }
-
-  if (failing.length > 0) {
-    const lead = failing[0];
-    const verb = failing.length === 1 ? 'is' : 'are';
-    const since = lead.failureStart ? formatDuration(lead.failureStart, nowMs) : '0 s';
-    return {
-      title: `${failing.length} of ${total} ${total === 1 ? 'service' : 'services'} ${verb} failing`,
-      subtitle: `${lead.name} has been failing for ${since}`,
-    };
-  }
-
-  if (unknown.length === total) {
-    return {
-      title: `Monitoring ${total} ${total === 1 ? 'service' : 'services'}`,
-      subtitle: 'Waiting for first check',
-    };
-  }
-
-  return {
-    title: total === 1 ? '1 service is operational' : `All ${total} services are operational`,
-    subtitle: null,
-  };
 }
 
 export function OverviewPage() {
