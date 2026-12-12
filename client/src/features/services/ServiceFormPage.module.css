@@ -1,14 +1,15 @@
 .page {
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-3) var(--page-gutter) var(--space-5);
+  padding: var(--space-4) var(--page-gutter) var(--space-5);
 }
 
 .backLink {
   display: inline-block;
   margin-bottom: var(--space-2);
-  font-size: var(--text-15);
-  color: var(--text);
+  font-size: var(--text-13);
+  text-decoration: none;
+  color: var(--text-secondary);
 }
 
 .title {
@@ -16,7 +17,13 @@
   font-size: var(--text-40);
   line-height: var(--line-40);
   font-weight: 600;
-  font-stretch: 85%;
+  font-stretch: 95%;
   letter-spacing: -0.025em;
   color: var(--text);
+}
+
+@media (max-width: 899px) {
+  .page {
+    max-width: calc(620px + 2 * var(--page-gutter));
+  }
 }

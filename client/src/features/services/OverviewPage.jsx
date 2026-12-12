@@ -4,6 +4,7 @@ import {
   formatDuration,
   formatExactTime,
   formatIncidentListDate,
+  formatRelativeCheck,
   formatServiceMetric,
 } from '../../api/format.js';
 import { fetchIncident, fetchIncidents } from '../../api/incidents.js';
@@ -15,6 +16,7 @@ import headerStyles from '../../components/AppHeader.module.css';
 import { LiveBanner } from '../../components/LiveBanner.jsx';
 import { ListSkeleton } from '../../components/Skeleton.jsx';
 import { StatusMark } from '../../components/StatusMark.jsx';
+import { RecorderRibbon } from '../../components/RecorderRibbon.jsx';
 import { Tape } from '../../components/Tape.jsx';
 import {
   computeTapeLatencyScale,
@@ -344,6 +346,12 @@ export function OverviewPage() {
   const summary = buildSummary(orderedServices, nowMs, {
     activeIncident: activeIncidentDetail,
   });
+  const [query, setQuery] = useState('');
+  const search = query.trim().toLowerCase();
+  const visibleServices = orderedServices.filter(
+    ({ name, url }) =>
+      !search || name.toLowerCase().includes(search) || url.toLowerCase().includes(search),
+  );
   const showTopAddButton = !loading && !error && orderedServices.length > 0;
 
   return (
@@ -381,7 +389,11 @@ export function OverviewPage() {
 
         {!loading && !error && orderedServices.length === 0 && (
           <section className={styles.emptyInline}>
-            <p className={styles.emptyCopy}>No services yet. Add a URL to start recording.</p>
+            <RecorderRibbon className={styles.ribbon} />
+            <h1 className={styles.summaryTitle}>No services yet.</h1>
+            <p className={styles.emptyCopy}>
+              Add a URL to start recording response times, outages and deployments.
+            </p>
             <div className={styles.emptyActions}>
               <Link to="/services/new" className={styles.primaryAction}>
                 Add service
@@ -397,6 +409,9 @@ export function OverviewPage() {
           <>
             {summary && (
               <header className={styles.summaryHeader}>
+                <span className={styles.overline} data-tone={summary.tone}>
+                  System status
+                </span>
                 <h1 className={styles.summaryTitle}>{summary.title}</h1>
                 {summary.baseSubtitle && (
                   <p className={styles.summarySubtitle}>
@@ -421,6 +436,39 @@ export function OverviewPage() {
               </header>
             )}
 
+            <div className={styles.toolbar}>
+              <h2 className={styles.servicesHeading}>
+                Services{' '}
+                <span aria-live="polite">
+                  {search ? visibleServices.length + ' of ' : ''}
+                  {orderedServices.length}
+                </span>
+              </h2>
+              <label className={styles.search}>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  aria-hidden="true"
+                >
+                  <circle cx="8.5" cy="8.5" r="5.9" />
+                  <path d="m13 13 4 4" strokeLinecap="round" />
+                </svg>
+                <input
+                  type="search"
+                  aria-label="Filter services by name or URL"
+                  placeholder="Filter services"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') setQuery('');
+                  }}
+                />
+              </label>
+            </div>
             <section
               aria-label="Monitored services"
               className={styles.panel}
@@ -433,8 +481,8 @@ export function OverviewPage() {
               }}
             >
               <div className={styles.axisHeader} aria-hidden="true">
-                <span className={styles.axisLabelName}>Services</span>
-                <span className={styles.axisMetricSpacer} />
+                <span className={styles.axisLabelName}>Name and status</span>
+                <span className={styles.axisMetricSpacer}>Last check</span>
                 <div className={styles.axisTrack}>
                   {sharedAxisTicks.map((tick, idx) => (
                     <span
@@ -458,7 +506,15 @@ export function OverviewPage() {
                 </div>
               </div>
 
-              {orderedServices.map((service) => {
+              {visibleServices.length === 0 && (
+                <div className={styles.noIncidents}>
+                  No matching services.{' '}
+                  <button type="button" className={styles.clear} onClick={() => setQuery('')}>
+                    Clear filter
+                  </button>
+                </div>
+              )}
+              {visibleServices.map((service) => {
                 const hoveredTick = hoveredTickByService[service.id] ?? null;
                 const metricText = hoveredTick
                   ? hoveredTick.ok
@@ -474,7 +530,6 @@ export function OverviewPage() {
                 return (
                   <div key={service.id} className={styles.serviceRow}>
                     <div className={styles.identityCell}>
-                      <StatusMark state={service.state} showWord={false} />
                       <Link
                         to={`/services/${service.id}`}
                         className={styles.rowLink}
@@ -482,12 +537,16 @@ export function OverviewPage() {
                       >
                         {service.name}
                       </Link>
+                      <StatusMark state={service.state} compact />
                     </div>
 
                     <span
                       className={`${styles.metricCell} ${metricIsDown ? styles.metricDown : ''}`}
                     >
-                      {metricText}
+                      <span>{metricText}</span>
+                      {!hoveredTick && (
+                        <small>{formatRelativeCheck(service.lastCheckedAt, nowMs)}</small>
+                      )}
                     </span>
 
                     <div className={styles.tapeCell}>
@@ -504,7 +563,14 @@ export function OverviewPage() {
                             prev[service.id] === tick ? prev : { ...prev, [service.id]: tick },
                           )
                         }
-                      />
+                      >
+                        <Link
+                          to={`/services/${service.id}`}
+                          className={styles.tapeLink}
+                          aria-hidden="true"
+                          tabIndex={-1}
+                        />
+                      </Tape>
                     </div>
                   </div>
                 );
@@ -513,7 +579,7 @@ export function OverviewPage() {
 
             <section aria-labelledby="recent-incidents-heading">
               <h2 id="recent-incidents-heading" className={styles.sectionHeading}>
-                Incidents
+                Recent incidents
               </h2>
               <div className={styles.panel}>
                 {incidents.length === 0 ? (
@@ -534,8 +600,8 @@ export function OverviewPage() {
                         } tabular`}
                       >
                         {inc.status === 'open'
-                          ? 'ongoing'
-                          : `resolved · ${formatDuration(inc.startedAt, inc.resolvedAt)}`}
+                          ? 'Ongoing'
+                          : `Resolved · ${formatDuration(inc.startedAt, inc.resolvedAt)}`}
                       </span>
                     </Link>
                   ))

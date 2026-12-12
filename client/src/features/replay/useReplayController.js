@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { replayBounds } from './incidentTools.js';
 import { buildSortedFrame, sortReplayEvents } from './buildFrame.js';
 
 export const REPLAY_SPEEDS = [1, 10, 60];
@@ -9,7 +10,7 @@ export const REPLAY_SPEEDS = [1, 10, 60];
  *
  * @param {{
  *   incident?: { id?: string, startedAt?: string },
- *   window?: { from: string, to: string },
+ *   windowStart?: string, windowEnd?: string,
  *   initialState?: string,
  *   checks?: Array<{ id?: string, at: string, ok: boolean, latencyMs?: number, statusCode?: number | null, errorType?: string | null }>,
  *   deploys?: Array<{ id?: string, commitSha: string, deployedAt: string }>,
@@ -26,30 +27,10 @@ export function useReplayController(replay) {
     [replay?.events],
   );
 
-  const { windowStartMs, windowEndMs } = useMemo(() => {
-    const fallbackTimes = [
-      ...(replay?.checks ?? []).map((c) => new Date(c.at).getTime()),
-      ...(replay?.deploys ?? []).map((d) => new Date(d.deployedAt).getTime()),
-      ...sortedEvents.map((e) => e.timeMs),
-    ].filter((t) => Number.isFinite(t));
-
-    const start = replay?.window?.from
-      ? new Date(replay.window.from).getTime()
-      : fallbackTimes.length > 0
-        ? Math.min(...fallbackTimes)
-        : Date.now() - 30 * 60_000;
-
-    const end = replay?.window?.to
-      ? new Date(replay.window.to).getTime()
-      : fallbackTimes.length > 0
-        ? Math.max(...fallbackTimes)
-        : Date.now();
-
-    return {
-      windowStartMs: start,
-      windowEndMs: Math.max(start + 1000, end),
-    };
-  }, [replay?.window?.from, replay?.window?.to, replay?.checks, replay?.deploys, sortedEvents]);
+  const { windowStartMs, windowEndMs } = useMemo(
+    () => replayBounds(replay, sortedEvents),
+    [replay, sortedEvents],
+  );
 
   const incidentId = replay?.incident?.id ?? null;
   const initializedIdRef = useRef(null);
@@ -95,14 +76,6 @@ export function useReplayController(replay) {
   );
 
   const jumpToTime = useCallback(
-    (ms) => {
-      setPlaying(false);
-      setCurrentTimeMs(Math.min(windowEndMs, Math.max(windowStartMs, ms)));
-    },
-    [windowStartMs, windowEndMs],
-  );
-
-  const scrubToTime = useCallback(
     (ms) => {
       setPlaying(false);
       setCurrentTimeMs(Math.min(windowEndMs, Math.max(windowStartMs, ms)));
@@ -177,7 +150,7 @@ export function useReplayController(replay) {
     setSpeed,
     frame,
     jumpToTime,
-    scrubToTime,
+    scrubToTime: jumpToTime,
     togglePlay,
     stepEvent,
     handleKeyDown,

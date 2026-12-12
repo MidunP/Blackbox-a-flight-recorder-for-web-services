@@ -7,31 +7,40 @@
 .inner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: var(--space-3);
-  padding: 16px 0 14px;
-  border-bottom: 1px solid var(--separator-strong);
+  padding: 16px 0;
+  min-height: 72px;
+  border-bottom: 1px solid var(--separator);
 }
 
 .brandLink {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-size: var(--text-18);
   line-height: var(--line-18);
   font-weight: 600;
   text-decoration: none;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.035em;
   color: var(--text);
   flex-shrink: 0;
 }
 
 .logoMark {
-  color: var(--recorder);
   flex-shrink: 0;
 }
 
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  padding-left: 16px;
+  border-left: 1px solid var(--separator);
+}
 .controls {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -69,13 +78,17 @@
   line-height: var(--line-13);
   font-weight: 500;
   color: var(--text-secondary);
-  text-decoration: underline;
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
   text-underline-offset: 3px;
   white-space: nowrap;
 }
 
 .navLink:hover,
-.navLinkActive {
+.navLinkActive,
+.navLink[aria-current] {
+  background: var(--surface-subtle);
   color: var(--text);
 }
 
@@ -83,8 +96,11 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
-  border: 1px solid var(--separator-strong);
+  padding: 0;
+  width: 38px;
+  height: 38px;
+  justify-content: center;
+  border: 1px solid var(--separator);
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);
@@ -104,7 +120,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 7px 14px;
+  padding: 10px 16px;
+  gap: 6px;
   border: none;
   border-radius: var(--radius-control);
   background-color: var(--text);
@@ -122,16 +139,49 @@
   opacity: 0.88;
 }
 
-@media (max-width: 480px) {
+.primaryAction::before {
+  content: '+';
+  font-size: 18px;
+  font-weight: 400;
+}
+@media (max-width: 640px) {
+  .inner,
   .controls {
-    gap: var(--space-2);
+    gap: 8px;
   }
-
-  .controlWord {
-    display: none;
+  .inner {
+    flex-wrap: wrap;
+    padding: 12px 0;
   }
-
-  .controlButton {
-    padding: 6px 8px;
+  .brandLink {
+    font-size: 16px;
+    gap: 6px;
+  }
+  .nav {
+    order: 3;
+    border: 0;
+    padding: 0;
+    width: 100%;
+    margin: 0;
+  }
+  .navLink {
+    flex: 1;
+    text-align: center;
+    padding: 8px 12px;
+  }
+  .primaryAction {
+    padding: 9px 11px;
+  }
+  .liveStatus {
+    font-size: 12px;
+  }
+  .controls {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 370px) {
+  .controls {
+    width: 100%;
+    justify-content: space-between;
   }
 }

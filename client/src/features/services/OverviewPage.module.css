@@ -4,19 +4,108 @@
   padding: var(--space-4) var(--page-gutter) var(--space-6);
 }
 
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 14px;
+  flex-wrap: wrap;
+}
+.servicesHeading {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.servicesHeading span {
+  border-radius: 7px;
+  background: var(--surface-inset);
+  color: var(--text-secondary);
+  font: 500 12px/22px var(--font-mono);
+  padding: 0 7px;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  border-radius: 12px;
+  border: 1px solid var(--separator);
+  padding: 0 12px;
+  background: var(--surface);
+  max-width: 100%;
+}
+.search:focus-within {
+  box-shadow: var(--focus-ring);
+}
+.search input {
+  min-width: 0;
+  width: clamp(115px, 16vw, 196px);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  height: 38px;
+  padding: 0;
+}
+.search input::placeholder {
+  color: var(--text-secondary);
+}
+.clear {
+  border: 0;
+  color: var(--text);
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .summaryHeader {
-  margin: var(--space-2) 0 var(--space-4);
+  margin: clamp(8px, 3vw, 40px) 0 36px;
   display: grid;
   gap: 8px;
 }
 
+.overline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+.overline::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone, var(--text-secondary));
+}
+.overline[data-tone='down'] {
+  --tone: var(--down);
+}
+.overline[data-tone='warn'] {
+  --tone: var(--warn);
+}
+.overline[data-tone='ok'] {
+  --tone: var(--ok);
+}
+.axisMetricSpacer {
+  text-align: right;
+}
 .summaryTitle {
   margin: 0;
   font-size: var(--text-40);
   line-height: var(--line-40);
   font-weight: 600;
-  font-stretch: 85%;
-  letter-spacing: -0.02em;
+  font-stretch: 95%;
+  letter-spacing: -0.04em;
   color: var(--text);
 }
 
@@ -34,7 +123,7 @@
 
 .panel {
   background-color: var(--surface);
-  border: 1px solid var(--separator-strong);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-panel);
 }
 
@@ -50,10 +139,11 @@
 
 .axisHeader {
   display: grid;
-  grid-template-columns: minmax(170px, 230px) 136px minmax(0, 1fr);
+  grid-template-columns: minmax(130px, 21%) minmax(136px, 17%) minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3);
-  padding: 10px var(--space-3);
+  padding: 14px 20px;
+  background: var(--surface-subtle);
   border-bottom: 1px solid var(--separator);
   font-size: var(--text-13);
   line-height: var(--line-13);
@@ -95,10 +185,10 @@
 .serviceRow {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(170px, 230px) 136px minmax(0, 1fr);
+  grid-template-columns: minmax(130px, 21%) minmax(136px, 17%) minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3);
-  padding: 14px var(--space-3);
+  padding: 15px 20px;
   border-bottom: 1px solid var(--separator);
 }
 
@@ -111,13 +201,16 @@
 }
 
 .identityCell {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  font-size: 13px;
+  gap: 3px;
   min-width: 0;
 }
 
 .rowLink {
+  max-width: 100%;
   font-size: var(--text-15);
   line-height: var(--line-15);
   font-weight: 500;
@@ -144,14 +237,22 @@
   outline-offset: -2px;
 }
 
+.metricCell small {
+  display: block;
+  color: var(--text-secondary);
+  font: 400 12px/18px var(--font-sans);
+  margin-top: 3px;
+}
 .metricCell {
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-align: right;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-13);
   line-height: var(--line-13);
   color: var(--text-secondary);
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .metricDown {
@@ -159,12 +260,19 @@
   font-weight: 500;
 }
 
+.tapeLink {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
 .tapeCell {
+  position: relative;
+  z-index: 2;
   min-width: 0;
 }
 
 .sectionHeading {
-  margin: var(--space-5) 0 var(--space-2);
+  margin: 40px 0 14px;
   font-size: var(--text-18);
   line-height: var(--line-18);
   font-weight: 600;
@@ -176,7 +284,7 @@
   grid-template-columns: 120px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--space-3);
-  padding: 12px var(--space-3);
+  padding: 18px 20px;
   text-decoration: none;
   border-bottom: 1px solid var(--separator);
 }
@@ -218,6 +326,9 @@
 }
 
 .incidentOpen {
+  background: var(--down-bg);
+  border-radius: 7px;
+  padding: 3px 8px;
   font-size: var(--text-13);
   line-height: var(--line-13);
   font-weight: 600;
@@ -233,9 +344,10 @@
 }
 
 .emptyInline {
-  padding: var(--space-4);
+  padding: clamp(24px, 5vw, 56px);
+  margin-top: 32px;
   background-color: var(--surface);
-  border: 1px solid var(--separator-strong);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-panel);
   display: grid;
   gap: var(--space-3);
@@ -247,6 +359,24 @@
   color: var(--text);
 }
 
+.ribbon {
+  display: block;
+  width: 100%;
+  height: 108px;
+  color: var(--recorder);
+}
+@media (min-width: 800px) {
+  .emptyInline:has(.ribbon) {
+    grid-template-columns: 1.2fr 1fr;
+    align-items: center;
+    column-gap: 48px;
+  }
+  .ribbon {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    height: 154px;
+  }
+}
 .emptyActions {
   display: flex;
   flex-wrap: wrap;
@@ -290,6 +420,9 @@
     line-height: 36px;
   }
 
+  .axisLabelName {
+    display: none;
+  }
   .axisHeader {
     grid-template-columns: 1fr;
     gap: 4px;
@@ -300,7 +433,7 @@
   }
 
   .serviceRow {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 44%);
     grid-template-areas:
       'name metric'
       'tape tape';
@@ -313,6 +446,7 @@
 
   .metricCell {
     grid-area: metric;
+    font-size: 12px;
   }
 
   .tapeCell {

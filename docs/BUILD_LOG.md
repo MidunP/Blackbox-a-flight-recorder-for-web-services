@@ -163,7 +163,7 @@ Work completed:
   - Headless Chrome CDP verification (`verify-service-form-e2e.mjs`, `verify-ui-upgrade.mjs`, `verify-phase5-replay.mjs`, `capture-form-shots.mjs`, `capture-screenshots.mjs`): verified untouched initial state, focus-first-error, live cross-field interval/timeout bounds, `401` key rejection + value preservation, double-submit deduplication (`1` service created), live SSE check firing mid-edit on Settings without clearing dirty input, custom preset reload (`20 s` / `201`), chart keyboard pin/unpin, zero horizontal overflow across `375 px`, `768 px`, `640 px` (`200%` zoom), and `1280 px` desktop in both light and dark modes with `0` browser exceptions.
   - Refreshed `docs/screenshots/{overview,service,incident-replay}.png` and compared before/after captures of Add Service and Settings screens.
 
-## 2026-12-12 — Flight-Recorder UI Redesign (`redesign` branch, Steps 1–2 Pause Checkpoint)
+## 2026-12-12 — Flight-Recorder UI Redesign (`redesign` branch, Steps 1–5 Complete)
 
 Work completed on branch `redesign`:
 
@@ -175,6 +175,17 @@ Work completed on branch `redesign`:
   - Built `Tape.jsx` (shared-axis green latency ticks, full-height red failure bars, blank missing intervals, hover/focus deploy diamonds with edge-clamped SHA tooltip, `200 ms` slide-in animation on new live SSE ticks, screen-reader summaries, and instant check tick hover callback `onHoverTick`).
   - Rebuilt `OverviewPage.jsx` with unboxed condensed headline + suspect attribution, shared `-30m / -20m / -10m / now` (`< 640 px`: `-10m / -5m / now`) axis header aligned to `<Tape>` rows fetching 30-min `/checks` & `/deploys` + live SSE appends, and cardless-heading `Incidents` panel.
   - Added alternating scroll-down `/docs` walkthrough (`DocsPage.jsx`) with interactive cadence, live `<Tape>`, HMAC webhook payload copy, and `buildFrame` replay models.
-- **Verification & Remaining Queued Steps**:
-  - `npm run lint`, `npm run format:check`, `npm run build`, and `npm test` (`56` server tests in `12` files + `15` client tests in `5` files) passed cleanly.
-  - Remaining on `redesign`: Step 3 (`IncidentPage` 7/5 split + exact aligned Tape/Scrubber/LatencyChart with `--recorder` playhead), Step 4 (`ServicePage` `Edit service` reveal + `Add service` 2-col 520 px form without spinners), and Step 5 (1440 px / 375 px light & dark outage critique + updated `README.md` screenshots).
+- **Step 3 (Incident detail & aligned flight-recorder replay)**:
+  - Extracted `useReplayController.js` (`client/src/features/replay/useReplayController.js`) mapping sorted timeline events with numeric `.timeMs`, playback multiplier (`1×`, `10×`, `60×`), non-duplicating `stepEvent` forward/back navigation, and keyboard bindings (`Space`, `ArrowLeft`/`ArrowRight`, `Home`/`End`).
+  - Rebuilt `IncidentPage.jsx` and `IncidentReplay.jsx` with `<AppHeader />`, unboxed `40/44` headline (`Down for …`) + exact monospace incident telemetry, flush deck where `<Tape size="large">`, the `--recorder` scrubber thumb (`calc(100% + 8px)` offset `-4px`), and `flushX` `<LatencyChart>` share identical left/right pixel edges (`202..1224` at `1440 px`), and a 12-column (`7` / `5`) Suspect Deploy + Event Log split below with centered container-only auto-scroll.
+- **Step 4 (Service detail toggle & two-column configuration form)**:
+  - Rebuilt `ServicePage.jsx` with unboxed `40/44` title, dynamic state sentence, range selector (`1 h` / `6 h` / `24 h` / `7 d`), full-width `LatencyChart`, pill-free `Incidents` table, and moved `ServiceForm` + two-step `Delete service` confirmation behind an `"Edit service"` disclosure toggle.
+  - Refactored `ServiceForm.jsx` and `ServiceFormPage.jsx` to a two-column layout at `>= 900 px` (`520 px` left form without section descriptions + right plain live summary using `buildShortScheduleSummary` in `format.js`), removed native number spinners, kept all fields and submit above `y = 900` on `1440×900`, and preserved seconds-to-ms API accuracy, focus-first-error, double-submit locking, and SSE dirty-state safety (`client/tests/format.test.js`).
+- **Step 5 (Outage critique pass, README screenshots, and final verification)**:
+  - Audited light & dark Chrome CDP captures at `1440×900`, `768×1024`, and `375×812` with a live `demo-target` outage (`HTTP 500` after signed deploy `a1f9c3e`), replaced remaining `999px` pill controls across `AppHeader`, `OverviewPage`, and `DocsPage` with `6 px` `--radius-control` geometry, unified `-0.025em` condensed headline tracking, and refined `375 px` input spacing.
+  - Replaced `docs/screenshots/{overview,incident-replay,service}.png` with crisp `1440×900` light captures from the redesigned UI.
+  - Verification: `npm run lint`, `npm run format:check`, `npm run build`, `npm test` (`65` server tests across `13` files + `21` client tests across `6` files), and headless Chrome CDP suites (`verify-phase4-ui.mjs`, `verify-phase5-replay.mjs`, `verify-step3-incident.mjs`, `verify-step4-service.mjs`, `verify-step5-all-screens.mjs`) all passed with `0` horizontal overflow and `0` uncaught browser exceptions.
+
+## 2026-12-12 local review
+
+Verified 86 tests, build, lint, formatting and isolated production HTTP checks. See [engineering review](ENGINEERING_REVIEW.md) for remaining release gates.

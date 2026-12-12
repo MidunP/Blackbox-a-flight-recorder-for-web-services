@@ -40,13 +40,10 @@ export function timeToPositionPct(at, windowStartMs, windowEndMs) {
  * @returns {number}
  */
 export function computeTapeLatencyScale(checks) {
-  const okLatencies = (checks ?? [])
-    .filter((c) => c.ok && typeof c.latencyMs === 'number' && c.latencyMs >= 0)
-    .map((c) => c.latencyMs);
-  if (okLatencies.length === 0) {
-    return 100;
+  let maxMs = 0;
+  for (const check of checks ?? []) {
+    if (check.ok && Number.isFinite(check.latencyMs)) maxMs = Math.max(maxMs, check.latencyMs);
   }
-  const maxMs = Math.max(...okLatencies);
   return Math.max(100, Math.ceil(maxMs / 25) * 25);
 }
 

@@ -20,7 +20,12 @@ export function ServiceFormPage() {
           ‹ All services
         </Link>
         <h1 className={`${styles.title} displayHeading`}>Add service</h1>
-        <ServiceForm mode="create" submitLabel="Start monitoring" onSubmit={handleCreate} />
+        <ServiceForm
+          mode="create"
+          submitLabel="Start monitoring"
+          onSubmit={handleCreate}
+          onCancel={() => navigate('/')}
+        />
       </main>
     </>
   );

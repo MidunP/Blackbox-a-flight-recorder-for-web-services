@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   formatBeforeFailureOffset,
   formatExactTime,
@@ -8,6 +8,7 @@ import { LatencyChart } from '../../components/LatencyChart.jsx';
 import { StatusMark } from '../../components/StatusMark.jsx';
 import { Tape } from '../../components/Tape.jsx';
 import { REPLAY_SPEEDS, useReplayController } from './useReplayController.js';
+import { milestones, incidentReport } from './incidentTools.js';
 import styles from './IncidentReplay.module.css';
 
 function describeEvent(ev, startedAtMs) {
@@ -63,7 +64,7 @@ function describeEvent(ev, startedAtMs) {
  * @param {{
  *   replay: {
  *     incident?: { id?: string, startedAt?: string },
- *     window?: { from: string, to: string },
+ *     windowStart: string, windowEnd: string,
  *     checks?: Array<Record<string, unknown>>,
  *     deploys?: Array<Record<string, unknown>>,
  *     events?: Array<Record<string, unknown>>,
@@ -118,6 +119,55 @@ export function IncidentReplay({ replay, suspectDeploy = null, precedingDeploys 
       ? new Date(replay.incident.startedAt).getTime()
       : NaN;
 
+  // The clock ticks every 50 ms, but the log only changes at event boundaries.
+  const activeIndex = frame.activeEventIndex;
+  const eventRows = useMemo(
+    () =>
+      sortedEvents.map((ev, idx) => {
+        const isActive = idx === activeIndex;
+        const isPast = idx <= activeIndex;
+        const desc = describeEvent(ev, startedAtMs);
+
+        return (
+          <li key={ev.id || `${ev.type}-${ev.timeMs}-${idx}`} ref={isActive ? activeItemRef : null}>
+            <button
+              type="button"
+              className={`${styles.eventButton} ${
+                !isPast ? styles.eventButtonFuture : ''
+              } ${isActive ? styles.eventButtonActive : ''}`}
+              aria-current={isActive ? 'step' : undefined}
+              onClick={() => jumpToTime(ev.timeMs)}
+            >
+              <span className={styles.eventTime}>{formatExactTime(ev.timeMs)}</span>
+              <span className={styles.eventText}>
+                <span
+                  className={`${styles.eventSummary} ${
+                    desc?.tone === 'down' ? styles.eventFailure : ''
+                  }`}
+                >
+                  {desc?.label}
+                </span>
+                {desc?.detail && <span className={styles.eventDetail}>{desc.detail}</span>}
+              </span>
+            </button>
+          </li>
+        );
+      }),
+    [activeIndex, sortedEvents, startedAtMs, jumpToTime],
+  );
+
+  function downloadReport() {
+    const report = incidentReport(replay, suspectDeploy);
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }),
+    );
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'blackbox-incident-' + report.incidentId + '.json';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   const activeDescription = describeEvent(frame.activeEvent, startedAtMs);
   const lastCheckSummary = hoveredTick
     ? hoveredTick.ok
@@ -140,10 +190,12 @@ export function IncidentReplay({ replay, suspectDeploy = null, precedingDeploys 
 
   const streakLabel =
     frame.failStreak > 0
-      ? `Fail streak ${frame.failStreak}/3`
+      ? `Consecutive failures · ${frame.failStreak}`
       : frame.successStreak > 0 && frame.state !== 'healthy'
         ? `Recovery ${frame.successStreak}/2`
-        : 'Nominal';
+        : frame.state === 'unknown'
+          ? 'Waiting for data'
+          : 'No active failure streak';
 
   const ariaValueText = `${formatExactTime(currentTimeMs)} — ${frame.state}${
     activeDescription ? `, ${activeDescription.label}` : ''
@@ -176,6 +228,39 @@ export function IncidentReplay({ replay, suspectDeploy = null, precedingDeploys 
       tabIndex={-1}
       onKeyDown={handleKeyDown}
     >
+      <div className={styles.milestones} role="group" aria-label="Incident milestones">
+        {milestones(replay.incident, suspectDeploy).map(({ label, timeMs }) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => jumpToTime(timeMs)}
+            aria-current={currentTimeMs === timeMs ? 'time' : undefined}
+          >
+            {label} <span className={styles.mono}>{formatExactTime(timeMs)}</span>
+          </button>
+        ))}
+        <button
+          type="button"
+          className={styles.download}
+          onClick={downloadReport}
+          title="Save the incident summary and key events as JSON"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4" />
+          </svg>
+          Export JSON
+        </button>
+      </div>
       <div className={styles.deckPanel}>
         <div className={styles.telemetryBar}>
           <div className={styles.telemetryLeft}>
@@ -321,7 +406,10 @@ export function IncidentReplay({ replay, suspectDeploy = null, precedingDeploys 
             </div>
           </div>
 
-          <p className={styles.shortcutHint}>Space play · ←/→ step · Home/End bounds</p>
+          <p className={styles.shortcutHint}>
+            <kbd>Space</kbd> Play or pause <kbd>←</kbd> <kbd>→</kbd> Step <kbd>Home</kbd>{' '}
+            <kbd>End</kbd> Jump
+          </p>
         </div>
 
         {replay?.checksRetentionExpired && (
@@ -402,41 +490,7 @@ export function IncidentReplay({ replay, suspectDeploy = null, precedingDeploys 
                 className={styles.eventList}
                 aria-label="Incident timeline events"
               >
-                {sortedEvents.map((ev, idx) => {
-                  const isActive = idx === frame.activeEventIndex;
-                  const isPast = ev.timeMs <= currentTimeMs;
-                  const desc = describeEvent(ev, startedAtMs);
-
-                  return (
-                    <li
-                      key={ev.id || `${ev.type}-${ev.timeMs}-${idx}`}
-                      ref={isActive ? activeItemRef : null}
-                    >
-                      <button
-                        type="button"
-                        className={`${styles.eventButton} ${
-                          !isPast ? styles.eventButtonFuture : ''
-                        } ${isActive ? styles.eventButtonActive : ''}`}
-                        aria-current={isActive ? 'step' : undefined}
-                        onClick={() => jumpToTime(ev.timeMs)}
-                      >
-                        <span className={styles.eventTime}>{formatExactTime(ev.timeMs)}</span>
-                        <span className={styles.eventText}>
-                          <span
-                            className={`${styles.eventSummary} ${
-                              desc?.tone === 'down' ? styles.eventFailure : ''
-                            }`}
-                          >
-                            {desc?.label}
-                          </span>
-                          {desc?.detail && (
-                            <span className={styles.eventDetail}>{desc.detail}</span>
-                          )}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
+                {eventRows}
               </ul>
             )}
           </div>

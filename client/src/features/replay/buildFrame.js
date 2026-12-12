@@ -51,7 +51,7 @@ export function buildSortedFrame(sorted, time, options = {}) {
 
   for (let i = 0; i < sorted.length; i += 1) {
     const ev = sorted[i];
-    const evMs = new Date(ev.at).getTime();
+    const evMs = ev.timeMs ?? new Date(ev.at).getTime();
     if (Number.isNaN(targetMs) || evMs > targetMs) {
       break;
     }
@@ -97,9 +97,7 @@ export function buildSortedFrame(sorted, time, options = {}) {
           }
           if (failStreak >= 3) {
             state = 'down';
-            if (incidentStatus === 'none') {
-              incidentStatus = 'open';
-            }
+            incidentStatus = 'open';
           } else {
             state = 'failing';
           }

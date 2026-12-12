@@ -2,11 +2,11 @@
   color-scheme: light dark;
 
   /* Core flight-recorder palette (light) */
-  --bg: #eef0f2;
+  --bg: #f8f9fa;
   --surface: #ffffff;
   --surface-subtle: rgba(21, 25, 30, 0.045);
   --surface-hover: rgba(21, 25, 30, 0.04);
-  --surface-inset: #e5e8ec;
+  --surface-inset: #eff0f2;
   --text: #15191e;
   --text-secondary: #515a66;
   --recorder: #b23c00;
@@ -24,11 +24,13 @@
   --down-bg: rgba(179, 18, 27, 0.1);
 
   /* Compatibility mappings until remaining views adopt Steps 2-4 tokens */
+  --border: var(--separator);
+  --border-strong: var(--separator-strong);
   --accent: var(--text);
   --accent-text: var(--bg);
   --accent-bg: var(--surface-subtle);
   --shadow-surface: none;
-  --shadow-segment: none;
+  --shadow-segment: 0 1px 3px rgb(0 0 0 / 10%);
   --focus-ring: 0 0 0 2px var(--text);
 
   /* Typography */
@@ -43,8 +45,8 @@
   --line-18: 24px;
   --text-24: 24px;
   --line-24: 30px;
-  --text-40: 40px;
-  --line-40: 44px;
+  --text-40: clamp(30px, 4vw, 42px);
+  --line-40: 1.1;
 
   --text-body-size: var(--text-15);
   --text-body-line: var(--line-15);
@@ -52,8 +54,8 @@
   --text-secondary-line: var(--line-13);
   --text-section-size: var(--text-18);
   --text-section-line: var(--line-18);
-  --text-title-size: var(--text-24);
-  --text-title-line: var(--line-24);
+  --text-title-size: clamp(28px, 3.2vw, 36px);
+  --text-title-line: 1.15;
   --text-summary-size: var(--text-40);
   --text-summary-line: var(--line-40);
 
@@ -67,13 +69,13 @@
 
   --content-width: 1120px;
   --page-gutter: 24px;
-  --radius-control: 6px;
-  --radius-panel: 10px;
-  --radius-group: 10px;
+  --radius-control: 10px;
+  --radius-panel: 18px;
+  --radius-group: 18px;
 
-  /* Motion: only the new tape tick uses transition/animation */
+  /* Motion: keep interaction feedback brief */
   --duration-tick: 200ms;
-  --duration-interaction: 0ms;
+  --duration-interaction: 150ms;
   --duration-state: 0ms;
   --ease-out: ease-out;
 }
@@ -81,13 +83,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #14181d;
-    --surface: #1c2229;
+    --bg: #141516;
+    --surface: #1e2022;
     --surface-subtle: rgba(232, 236, 240, 0.06);
     --surface-hover: rgba(232, 236, 240, 0.05);
-    --surface-inset: #101419;
-    --text: #e8ecf0;
-    --text-secondary: #a3adb8;
+    --surface-inset: #161819;
+    --text: #f4f5f6;
+    --text-secondary: #b0b4ba;
     --recorder: #ff7a33;
     --ok: #3fcf77;
     --warn: #f2b233;
@@ -104,13 +106,13 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #14181d;
-  --surface: #1c2229;
+  --bg: #141516;
+  --surface: #1e2022;
   --surface-subtle: rgba(232, 236, 240, 0.06);
   --surface-hover: rgba(232, 236, 240, 0.05);
-  --surface-inset: #101419;
-  --text: #e8ecf0;
-  --text-secondary: #a3adb8;
+  --surface-inset: #161819;
+  --text: #f4f5f6;
+  --text-secondary: #b0b4ba;
   --recorder: #ff7a33;
   --ok: #3fcf77;
   --warn: #f2b233;
@@ -134,6 +136,29 @@
   box-sizing: border-box;
 }
 
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+button,
+a {
+  touch-action: manipulation;
+}
+button:focus-visible {
+  outline-offset: -3px;
+  outline-color: currentColor;
+}
+main a:hover {
+  text-underline-offset: 4px;
+}
+@media (max-width: 640px) {
+  body input[type] {
+    font-size: 16px;
+  }
+}
+
 html,
 body {
   margin: 0;
@@ -147,6 +172,16 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+button,
+a {
+  transition:
+    color var(--duration-interaction),
+    background-color var(--duration-interaction),
+    border-color var(--duration-interaction);
+}
+button:active:not(:disabled) {
+  filter: brightness(0.92);
+}
 a {
   color: inherit;
   text-decoration: underline;

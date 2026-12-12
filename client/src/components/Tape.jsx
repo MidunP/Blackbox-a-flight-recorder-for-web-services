@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { formatExactTime } from '../api/format.js';
 import {
   buildTapeModel,
@@ -14,6 +14,7 @@ import styles from './Tape.module.css';
  * Supports instant pointer hover inspection across checks without adding layout clutter.
  *
  * @param {{
+ *   children?: import("react").ReactNode,
  *   checks?: Array<Record<string, any>>,
  *   deploys?: Array<Record<string, any>>,
  *   windowStartMs: number,
@@ -28,6 +29,7 @@ import styles from './Tape.module.css';
  * }} props
  */
 export function Tape({
+  children,
   checks = [],
   deploys = [],
   windowStartMs,
@@ -43,14 +45,18 @@ export function Tape({
   const trackRef = useRef(null);
   const [hoveredTickId, setHoveredTickId] = useState(null);
 
-  const model = buildTapeModel({
-    checks,
-    deploys,
-    windowStartMs,
-    windowEndMs,
-    maxLatencyMs,
-    windowMinutes,
-  });
+  const model = useMemo(
+    () =>
+      buildTapeModel({
+        checks,
+        deploys,
+        windowStartMs,
+        windowEndMs,
+        maxLatencyMs,
+        windowMinutes,
+      }),
+    [checks, deploys, windowStartMs, windowEndMs, maxLatencyMs, windowMinutes],
+  );
 
   const guides = getSharedAxisTicks(windowMinutes).slice(1, -1);
   const playheadPct =
@@ -93,6 +99,7 @@ export function Tape({
         onMouseMove={handlePointerMove}
         onMouseLeave={handlePointerLeave}
       >
+        {children}
         {guides.map((guide) => (
           <span
             key={guide.label}

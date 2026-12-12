@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getStoredAdminKey, setStoredAdminKey } from '../../api/adminKey.js';
 import {
@@ -25,6 +25,7 @@ import { LiveBanner } from '../../components/LiveBanner.jsx';
 import { ServiceForm } from '../../components/ServiceForm.jsx';
 import { ListSkeleton } from '../../components/Skeleton.jsx';
 import { StatusMark } from '../../components/StatusMark.jsx';
+import { updateHistory } from './liveHistory.js';
 import styles from './ServicePage.module.css';
 
 const RANGES = [
@@ -71,6 +72,7 @@ export function ServicePage() {
   const [editing, setEditing] = useState(false);
   const [savedNotice, setSavedNotice] = useState(null);
   const [deleteAdminKey, setDeleteAdminKey] = useState(() => getStoredAdminKey());
+  const [confirmation, setConfirmation] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -91,81 +93,80 @@ export function ServicePage() {
     [windowAnchorMs, activeRangeConfig],
   );
 
-  const loadServiceData = useCallback(
-    async (signal) => {
-      try {
-        const now = Date.now();
-        const win = { from: new Date(now - activeRangeConfig.ms), to: new Date(now) };
-        const [svc, svcChecks, svcDeploys, svcIncidents] = await Promise.all([
-          fetchService(id, signal),
-          fetchServiceChecks(id, win, signal),
-          fetchServiceDeploys(id, win, signal),
-          fetchIncidents({ serviceId: id, limit: 25 }, signal),
-        ]);
-        setWindowAnchorMs(now);
-        setService(svc);
-        setChecks(svcChecks);
-        setDeploys(svcDeploys);
-        setIncidents(svcIncidents);
-        setError(null);
-      } catch (err) {
-        if (err.name !== 'AbortError') {
-          setError(err.message);
-        }
-      } finally {
-        setLoading(false);
+  const pending = useRef(null);
+  const loadServiceData = useCallback(async () => {
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    const { signal } = controller;
+    try {
+      const now = Date.now();
+      const win = { from: new Date(now - activeRangeConfig.ms), to: new Date(now) };
+      const [svc, svcChecks, svcDeploys, svcIncidents] = await Promise.all([
+        fetchService(id, signal),
+        fetchServiceChecks(id, win, signal),
+        fetchServiceDeploys(id, win, signal),
+        fetchIncidents({ serviceId: id, limit: 25 }, signal),
+      ]);
+      if (signal.aborted) return;
+      setWindowAnchorMs(now);
+      setService(svc);
+      setChecks(svcChecks);
+      setDeploys(svcDeploys);
+      setIncidents(svcIncidents);
+      setError(null);
+    } catch (err) {
+      if (!signal.aborted && err.name !== 'AbortError') {
+        setError(err.message);
       }
-    },
-    [id, activeRangeConfig],
-  );
+    } finally {
+      if (pending.current === controller) {
+        pending.current = null;
+        if (!signal.aborted) setLoading(false);
+      }
+    }
+  }, [id, activeRangeConfig]);
 
   useEffect(() => {
-    const controller = new AbortController();
     setLoading(true);
-    loadServiceData(controller.signal);
-    return () => controller.abort();
+    void loadServiceData();
+    return () => pending.current?.abort();
   }, [loadServiceData]);
 
-  const { connectionState } = useLiveEvents({
-    'check.completed': (evt) => {
-      if (evt.check?.serviceId !== id) return;
-      const now = Date.now();
-      setWindowAnchorMs(now);
-      setChecks((prev) => {
-        const next = [...prev, evt.check];
-        const cutoff = now - activeRangeConfig.ms;
-        return next.filter((c) => new Date(c.at).getTime() >= cutoff);
-      });
-      setService((prev) =>
-        prev
-          ? {
-              ...prev,
-              lastCheckedAt: evt.check.at,
-              lastLatencyMs: evt.check.ok ? evt.check.latencyMs : prev.lastLatencyMs,
-              lastErrorType: evt.check.ok ? null : evt.check.errorType,
-            }
-          : prev,
-      );
-    },
-    'service.updated': (evt) => {
-      if (evt.service?.id !== id) return;
-      setService(evt.service);
-    },
-    'deploy.recorded': (evt) => {
-      if (evt.deploy?.serviceId !== id) return;
-      setDeploys((prev) => [...prev, evt.deploy]);
-    },
-    'incident.opened': (evt) => {
-      if (evt.incident?.serviceId !== id) return;
-      loadServiceData();
-    },
-    'incident.resolved': (evt) => {
-      if (evt.incident?.serviceId !== id) return;
-      loadServiceData();
-    },
-    'service.deleted': (evt) => {
-      if (evt.serviceId === id) {
+  const connectionState = useLiveEvents({
+    onReconnect: () => void loadServiceData(),
+    onEvent(name, evt) {
+      if (name === 'service.deleted' && evt?.serviceId === id) {
         navigate('/');
+        return;
+      }
+      const check = name === 'check.recorded' && evt?.check?.serviceId === id ? evt.check : null;
+      const deploy =
+        name === 'deploy.recorded' && evt?.deploy?.serviceId === id ? evt.deploy : null;
+      const updated = name === 'service.updated' && evt?.service?.id === id;
+      const incident =
+        (name === 'incident.opened' || name === 'incident.resolved') &&
+        evt?.incident?.serviceId === id
+          ? evt.incident
+          : null;
+      if (!check && !deploy && !updated && !incident) return;
+      // A snapshot started before this event may no longer include the latest data.
+      if (pending.current || error) {
+        void loadServiceData();
+        return;
+      }
+      if (evt.service?.id === id) setService(evt.service);
+      if (incident) {
+        setIncidents((prev) =>
+          [incident, ...prev.filter((item) => item.id !== incident.id)].slice(0, 25),
+        );
+      }
+      if (check || deploy) {
+        const now = Date.now();
+        const from = now - activeRangeConfig.ms;
+        setWindowAnchorMs(now);
+        setChecks((prev) => updateHistory(prev, check, 'at', from, now));
+        setDeploys((prev) => updateHistory(prev, deploy, 'deployedAt', from, now));
       }
     },
   });
@@ -186,6 +187,10 @@ export function ServicePage() {
       return;
     }
 
+    if (confirmation !== service.name) {
+      setDeleteError('Enter the service name exactly as shown.');
+      return;
+    }
     const trimmedKey = deleteAdminKey.trim();
     if (!trimmedKey) {
       setDeleteError('Enter your admin key to delete this service.');
@@ -194,9 +199,9 @@ export function ServicePage() {
 
     setDeleting(true);
     setDeleteError(null);
-    setStoredAdminKey(trimmedKey);
     try {
       await deleteService(id, trimmedKey);
+      setStoredAdminKey(trimmedKey);
       navigate('/');
     } catch (err) {
       setDeleteError(err.message || 'Could not delete service.');
@@ -262,6 +267,7 @@ export function ServicePage() {
                 onClick={() => {
                   setEditing((v) => !v);
                   setConfirmingDelete(false);
+                  setConfirmation('');
                   setSavedNotice(null);
                 }}
               >
@@ -285,6 +291,7 @@ export function ServicePage() {
                   onCancel={() => {
                     setEditing(false);
                     setConfirmingDelete(false);
+                    setConfirmation('');
                   }}
                   onSubmit={handleSaveEdit}
                 />
@@ -298,6 +305,18 @@ export function ServicePage() {
                   <form className={styles.deleteForm} onSubmit={handleDelete} noValidate>
                     {confirmingDelete && (
                       <div className={styles.deleteInputRow}>
+                        <input
+                          type="text"
+                          className={styles.deleteInput}
+                          aria-label="Service name to confirm deletion"
+                          placeholder={`Type ${service.name} to confirm`}
+                          autoComplete="off"
+                          value={confirmation}
+                          onChange={(event) => {
+                            setConfirmation(event.target.value);
+                            setDeleteError(null);
+                          }}
+                        />
                         <input
                           type="password"
                           className={styles.deleteInput}
@@ -314,6 +333,7 @@ export function ServicePage() {
                           className={styles.deleteCancel}
                           onClick={() => {
                             setConfirmingDelete(false);
+                            setConfirmation('');
                             setDeleteError(null);
                           }}
                         >
@@ -332,7 +352,7 @@ export function ServicePage() {
                         className={`${styles.deleteBtn} ${
                           confirmingDelete ? styles.deleteBtnConfirm : ''
                         }`}
-                        disabled={deleting}
+                        disabled={deleting || (confirmingDelete && confirmation !== service.name)}
                       >
                         {deleting
                           ? 'Deleting…'
@@ -352,16 +372,14 @@ export function ServicePage() {
                   <span>
                     Uptime <span className={styles.metricValue}>{uptime ?? '—'}</span>
                   </span>
-                  <span aria-hidden="true">·</span>
                   <span>
                     Median latency{' '}
                     <span className={styles.metricValue}>
                       {median !== null ? `${median} ms` : '—'}
                     </span>
                   </span>
-                  <span aria-hidden="true">·</span>
                   <span>
-                    <span className={styles.metricValue}>{checks.length}</span> checks
+                    Checks <span className={styles.metricValue}>{checks.length}</span>
                   </span>
                 </p>
 

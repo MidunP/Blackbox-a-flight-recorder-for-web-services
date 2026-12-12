@@ -8,6 +8,7 @@ import {
   timeoutSecToMs,
   validateServiceForm,
 } from '../api/format.js';
+import { RecorderRibbon } from './RecorderRibbon.jsx';
 import styles from './ServiceForm.module.css';
 
 function toInitialValues(initial) {
@@ -284,7 +285,6 @@ export function ServiceForm({ mode = 'create', initialValues, submitLabel, onCan
             placeholder="30"
             value={values.intervalSec}
             onChange={(e) => {
-              setCustomIntervalOpen(!INTERVAL_PRESETS.includes(Number(e.target.value)));
               updateField('intervalSec', e.target.value);
             }}
             onBlur={() => markTouched('intervalSec')}
@@ -383,7 +383,6 @@ export function ServiceForm({ mode = 'create', initialValues, submitLabel, onCan
               placeholder="200"
               value={values.expectedStatus}
               onChange={(e) => {
-                setCustomStatusOpen(!EXPECTED_STATUS_PRESETS.includes(Number(e.target.value)));
                 updateField('expectedStatus', e.target.value);
               }}
               onBlur={() => markTouched('expectedStatus')}
@@ -411,7 +410,7 @@ export function ServiceForm({ mode = 'create', initialValues, submitLabel, onCan
               className={`${styles.input} ${styles.inlineInput} ${styles.monoInput} ${
                 (adminKeyTouched || submitted) && adminError ? styles.inputError : ''
               }`}
-              placeholder="Required to write targets"
+              placeholder="Session admin key"
               value={adminKey}
               onChange={(e) => {
                 setAdminKey(e.target.value);
@@ -439,7 +438,7 @@ export function ServiceForm({ mode = 'create', initialValues, submitLabel, onCan
             </p>
           ) : (
             <p id="hint-admin-key" className={styles.hint}>
-              Kept only for this browser tab session.
+              Remembered until you close this tab.
             </p>
           )}
         </div>
@@ -457,19 +456,21 @@ export function ServiceForm({ mode = 'create', initialValues, submitLabel, onCan
       </form>
 
       <aside className={styles.summaryAside} aria-live="polite">
-        <h2 className={styles.summaryHeading}>Monitoring summary</h2>
+        <RecorderRibbon className={styles.ribbon} />
+        <h2 className={styles.summaryHeading}>Monitoring preview</h2>
+        <h3 className={styles.previewTitle}>{values.name.trim() || 'New service'}</h3>
         <p className={styles.summaryLead}>{summary.headline}</p>
         <p className={styles.summaryDetail}>{summary.detail}</p>
 
         <dl className={styles.specList}>
           <div className={styles.specRow}>
             <dt>Target</dt>
-            <dd>{values.url.trim() || '—'}</dd>
+            <dd title={values.url.trim()}>{values.url.trim() || '—'}</dd>
           </div>
           <div className={styles.specRow}>
             <dt>Interval</dt>
             <dd>
-              {Number.isInteger(parsedInterval) && parsedInterval >= 10
+              {Number.isInteger(parsedInterval) && parsedInterval >= 10 && parsedInterval <= 3600
                 ? `${parsedInterval} s`
                 : '—'}
             </dd>
@@ -477,7 +478,9 @@ export function ServiceForm({ mode = 'create', initialValues, submitLabel, onCan
           <div className={styles.specRow}>
             <dt>Timeout</dt>
             <dd>
-              {Number.isInteger(parsedTimeoutMs) && parsedTimeoutMs >= 100
+              {Number.isInteger(parsedTimeoutMs) &&
+              parsedTimeoutMs >= 100 &&
+              parsedTimeoutMs < parsedInterval * 1000
                 ? `${values.timeoutSec.trim()} s (${parsedTimeoutMs} ms)`
                 : '—'}
             </dd>

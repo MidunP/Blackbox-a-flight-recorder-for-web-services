@@ -46,7 +46,7 @@
   font-size: var(--text-40);
   line-height: var(--line-40);
   font-weight: 600;
-  font-stretch: 85%;
+  font-stretch: 95%;
   letter-spacing: -0.025em;
   color: var(--text);
   overflow-wrap: anywhere;
@@ -223,13 +223,20 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 8px;
+  gap: 12px clamp(16px, 3vw, 40px);
   font-size: var(--text-13);
   line-height: var(--line-13);
   color: var(--text-secondary);
 }
 
+.metricsLine > span {
+  display: grid;
+  gap: 5px;
+}
 .metricValue {
+  font-size: clamp(16px, 2vw, 21px);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--text);
@@ -237,6 +244,8 @@
 }
 
 .rangeGroup {
+  padding: 3px;
+  gap: 2px;
   display: inline-flex;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
@@ -248,7 +257,7 @@
   height: 32px;
   padding: 0 11px;
   border: none;
-  border-right: 1px solid var(--border);
+  border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-mono);
@@ -266,14 +275,11 @@
   background: var(--surface);
 }
 
-.rangeBtnActive {
-  background: var(--text);
-  color: var(--bg);
-}
-
+.rangeBtnActive,
 .rangeBtnActive:hover {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-segment);
 }
 
 .sectionTitle {

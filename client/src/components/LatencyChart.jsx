@@ -39,24 +39,28 @@ export function LatencyChart({
   const plotW = WIDTH - pad.left - pad.right;
   const plotH = chartHeight - pad.top - pad.bottom;
 
-  const times = checks.map((c) => new Date(c.at).getTime());
-  const deployTimes = deploys.map((d) => new Date(d.deployedAt).getTime());
-  const allTimes = [...times, ...deployTimes];
-
-  const minMs = range
-    ? range.from.getTime()
-    : allTimes.length > 0
-      ? Math.min(...allTimes)
-      : Date.now() - 3600_000;
-  const maxMs = range
-    ? range.to.getTime()
-    : allTimes.length > 0
-      ? Math.max(...allTimes)
-      : Date.now();
+  const bounds = useMemo(() => {
+    let first = Infinity;
+    let last = -Infinity;
+    let peak = null;
+    for (const check of checks) {
+      const time = new Date(check.at).getTime();
+      first = Math.min(first, time);
+      last = Math.max(last, time);
+      if (check.ok) peak = Math.max(peak ?? 0, check.latencyMs);
+    }
+    for (const deploy of deploys) {
+      const time = new Date(deploy.deployedAt).getTime();
+      first = Math.min(first, time);
+      last = Math.max(last, time);
+    }
+    return { first, last, peak };
+  }, [checks, deploys]);
+  const minMs =
+    range?.from.getTime() ?? (Number.isFinite(bounds.first) ? bounds.first : Date.now() - 3600000);
+  const maxMs = range?.to.getTime() ?? (Number.isFinite(bounds.last) ? bounds.last : Date.now());
   const timeSpan = Math.max(1000, maxMs - minMs);
-
-  const okLatencies = checks.filter((c) => c.ok).map((c) => c.latencyMs);
-  const rawMaxLatency = okLatencies.length > 0 ? Math.max(...okLatencies) : 100;
+  const rawMaxLatency = bounds.peak ?? 100;
   const maxY = Math.max(50, Math.ceil(rawMaxLatency / 50) * 50);
   const midY = Math.round(maxY / 2);
 

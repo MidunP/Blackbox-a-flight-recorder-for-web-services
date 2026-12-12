@@ -95,3 +95,13 @@
 - **Choice**: Style check interval (`10 s`, `30 s`, `1 min`, `5 min`, `Custom`), expected HTTP status (`200 OK`, `201`, `204`, `Custom`), overview filter, and range selectors as inset segmented controls with elevated active pills (`--surface` + `--accent` outline), reserving the solid `--accent` fill exclusively for the primary submit/page CTA.
 - **Alternative**: Rendering multiple solid accent buttons or plain browser number boxes.
 - **Reason**: Satisfies `DESIGN.md`'s rule limiting each view to one primary CTA while delivering fast Apple-style segmented selection and auto-opening custom inputs when editing non-preset service configurations.
+
+## Flight-recorder visual system, synchronized time tape, and flush replay geometry
+
+- **Choice**: Adopt Instrument Sans (`font-stretch: 85%` at `40/44` display weight `600`) paired with IBM Plex Mono exclusively for URLs, SHAs, timestamps, and latencies; reserve `--recorder` orange strictly for the logo mark and active replay playhead; build a pure tested `tapeMath.js` projection so `OverviewPage` rows share a single aligned 30-minute time strip (`-30m .. now`, `10 m` mobile); align `IncidentPage`'s large `<Tape>`, playhead scrubber (`calc(100% + 8px)` offset by half-thumb `-4px`), and `flushX` `<LatencyChart>` to identical left/right pixel bounds above a 12-column (`7 / 5`) Suspect Deploy + Event Log split; and move Settings/Delete on `ServicePage` behind an `"Edit service"` disclosure paired with a 520 px left / live summary right layout for `Add/Edit service`.
+- **Alternative**: Retaining uniform card grids, detached sparklines without shared time axes, pill controls, and inline settings forms below charts.
+- **Reason**: Makes correlated outages visually align vertically at a glance on Overview, prevents horizontal drift between tape ticks, scrubber needles, and latency traces during replay scrubbing, eliminates narrative section copy so Add Service fits inside `1440×900`, and keeps service inspection calm by hiding write operations until requested.
+
+## 2026-12-12 local review
+
+Use the service revision to discard obsolete scheduled work while preserving checks across renames. Serve the built client through the API process with explicit production configuration.

@@ -17,6 +17,7 @@
 }
 
 .intro {
+  padding-top: 16px;
   padding-bottom: var(--space-5);
   border-bottom: 1px solid var(--separator);
   display: grid;
@@ -29,7 +30,7 @@
   line-height: var(--line-40);
   font-weight: 600;
   font-stretch: 85%;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   color: var(--text);
 }
 
@@ -50,6 +51,16 @@
   padding-top: var(--space-1);
 }
 
+.anchorNav a {
+  background: var(--surface);
+  padding: 7px 12px;
+  border-radius: var(--radius-control);
+  text-decoration: none;
+  border: 1px solid var(--separator);
+}
+.anchorNav a:hover {
+  background: var(--surface-hover);
+}
 .anchorNav {
   display: flex;
   flex-wrap: wrap;
@@ -143,7 +154,7 @@
 
 .panel {
   background-color: var(--surface);
-  border: 1px solid var(--separator-strong);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-panel);
   padding: var(--space-4);
   display: grid;
@@ -180,7 +191,7 @@
 
 .ctrlButton {
   padding: 6px 10px;
-  border: 1px solid var(--separator-strong);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);
@@ -300,7 +311,7 @@
 
 .commandStep {
   background-color: var(--surface);
-  border: 1px solid var(--separator-strong);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-panel);
   padding: var(--space-3);
   display: grid;

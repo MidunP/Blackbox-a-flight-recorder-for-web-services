@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatDuration, formatExactTime } from '../../api/format.js';
 import { fetchIncident, fetchIncidentReplay } from '../../api/incidents.js';
@@ -20,32 +20,37 @@ export function IncidentPage() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const showSkeleton = useDelayedLoading(loading);
 
-  const loadData = useCallback(
-    async (signal) => {
-      try {
-        const [incData, rplData] = await Promise.all([
-          fetchIncident(id, signal),
-          fetchIncidentReplay(id, signal),
-        ]);
-        setIncident(incData);
-        setReplay(rplData);
-        setError(null);
-      } catch (err) {
-        if (err.name !== 'AbortError') {
-          setError(err.message);
-        }
-      } finally {
-        setLoading(false);
+  const pending = useRef(null);
+  const loadData = useCallback(async () => {
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    const { signal } = controller;
+    try {
+      const [incData, rplData] = await Promise.all([
+        fetchIncident(id, signal),
+        fetchIncidentReplay(id, signal),
+      ]);
+      if (signal.aborted) return;
+      setIncident(incData);
+      setReplay(rplData);
+      setError(null);
+    } catch (err) {
+      if (!signal.aborted && err.name !== 'AbortError') {
+        setError(err.message);
       }
-    },
-    [id],
-  );
+    } finally {
+      if (pending.current === controller) {
+        pending.current = null;
+        if (!signal.aborted) setLoading(false);
+      }
+    }
+  }, [id]);
 
   useEffect(() => {
-    const controller = new AbortController();
     setLoading(true);
-    loadData(controller.signal);
-    return () => controller.abort();
+    void loadData();
+    return () => pending.current?.abort();
   }, [loadData]);
 
   useEffect(() => {
@@ -121,7 +126,7 @@ export function IncidentPage() {
               </div>
 
               <h1 className={`${styles.headline} displayHeading tabular`}>
-                Down for {durationText}
+                {incident.status === 'resolved' ? 'Was down for' : 'Down for'} {durationText}
               </h1>
 
               <p className={styles.metaLine}>
