@@ -10,7 +10,7 @@ import { Deploy } from '../src/models/Deploy.js';
 import { Incident } from '../src/models/Incident.js';
 import { Service } from '../src/models/Service.js';
 import { executeCheck } from '../src/scheduler/checker.js';
-import { createScheduler } from '../src/scheduler/scheduler.js';
+import { createScheduler, recordCheckResult } from '../src/scheduler/scheduler.js';
 
 const ADMIN_KEY = 'hardening-admin';
 const WEBHOOK_SECRET = 'hardening-webhook';
@@ -208,5 +208,36 @@ describe('Phase 6 hardening and failure paths', () => {
 
     expect(logs.some((l) => l.level === 'info' && l.msg.includes('resuming'))).toBe(true);
     expect(await Check.countDocuments({ serviceId: svc._id })).toBe(1);
+  });
+
+  it('converges stale open incidents if process stopped between setting healthy state and resolving incident', async () => {
+    const svc = await Service.create({
+      name: 'Converge Service',
+      url: `${slowBodyServer.baseUrl}/`,
+      intervalSec: 10,
+      timeoutMs: 500,
+      state: 'healthy',
+      successStreak: 2,
+    });
+
+    await Incident.create({
+      serviceId: svc._id,
+      status: 'open',
+      startedAt: new Date(Date.now() - 60_000),
+      detectedAt: new Date(Date.now() - 40_000),
+      firstError: 'HTTP 500',
+    });
+
+    await recordCheckResult(svc._id, {
+      at: new Date(),
+      ok: true,
+      statusCode: 200,
+      latencyMs: 12,
+      errorType: null,
+    });
+
+    const inc = await Incident.findOne({ serviceId: svc._id }).lean();
+    expect(inc.status).toBe('resolved');
+    expect(inc.resolvedAt).toBeTruthy();
   });
 });

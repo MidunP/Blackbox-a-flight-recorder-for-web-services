@@ -12,13 +12,14 @@ export const MAX_CONCURRENT_CHECKS = 10;
  * Atomically claims up to `limit` due services by advancing `nextCheckAt`.
  * @param {number} limit
  * @param {Date} [now]
+ * @param {string[]} [activeIds]
  */
-export async function claimDueServices(limit, now = new Date()) {
+export async function claimDueServices(limit, now = new Date(), activeIds = []) {
   if (limit <= 0) {
     return [];
   }
 
-  const candidates = await Service.find({ nextCheckAt: { $lte: now } })
+  const candidates = await Service.find({ _id: { $nin: activeIds }, nextCheckAt: { $lte: now } })
     .sort({ nextCheckAt: 1 })
     .limit(limit)
     .select({ _id: 1, intervalSec: 1 })
@@ -123,11 +124,9 @@ export async function recordCheckResult(serviceId, result, options = {}) {
     if (created) {
       eventBus?.publish('incident.opened', { incident, service: serializedService });
     }
-  } else if (transition.incidentAction?.type === 'resolve') {
-    const resolved = await resolveOpenIncident(
-      { serviceId, resolvedAt: transition.incidentAction.resolvedAt },
-      updatedService,
-    );
+  } else if (transition.incidentAction?.type === 'resolve' || transition.nextState === 'healthy') {
+    const resolvedAt = transition.incidentAction?.resolvedAt ?? result.at;
+    const resolved = await resolveOpenIncident({ serviceId, resolvedAt }, updatedService);
     if (resolved) {
       eventBus?.publish('incident.resolved', { incident: resolved, service: serializedService });
     }
@@ -169,7 +168,7 @@ export function createScheduler(options = {}) {
     logger = console,
   } = options;
 
-  const inFlight = new Set();
+  const inFlight = new Map();
   let stopped = false;
   let tickRunning = false;
   let intervalId = null;
@@ -210,15 +209,16 @@ export function createScheduler(options = {}) {
         return;
       }
 
-      const claimed = await claimDueServices(availableSlots);
+      const claimed = await claimDueServices(availableSlots, new Date(), [...inFlight.keys()]);
       for (const service of claimed) {
         if (stopped) {
           break;
         }
+        const id = String(service._id);
         const task = runServiceCheck(service).finally(() => {
-          inFlight.delete(task);
+          inFlight.delete(id);
         });
-        inFlight.add(task);
+        inFlight.set(id, task);
       }
     } catch (err) {
       logger.error('Scheduler tick failed', {
@@ -250,7 +250,7 @@ export function createScheduler(options = {}) {
         clearInterval(intervalId);
         intervalId = null;
       }
-      await Promise.allSettled([...inFlight]);
+      await Promise.allSettled(inFlight.values());
     },
   };
 }

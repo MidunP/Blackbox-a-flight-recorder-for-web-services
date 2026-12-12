@@ -101,6 +101,49 @@ describe('Checker and Scheduler', () => {
     expect(healedResult.statusCode).toBe(200);
   });
 
+  it('includes DNS lookup in the check deadline', async () => {
+    const result = await executeCheck(
+      { url: 'http://slow.example/health', timeoutMs: 100, expectedStatus: 200 },
+      {
+        lookupFn: async () => {
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          return [];
+        },
+      },
+    );
+    expect(result.errorType).toBe('timeout');
+  });
+
+  it('does not overlap checks when the previous run is still pending', async () => {
+    const service = await Service.create({
+      name: 'Pending',
+      url: demo.baseUrl,
+      intervalSec: 10,
+      timeoutMs: 500,
+      nextCheckAt: new Date(0),
+    });
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const scheduler = createScheduler({
+      checkFn: async () => {
+        await gate;
+        return { at: new Date(), ok: true, statusCode: 200, latencyMs: 5, errorType: null };
+      },
+    });
+    try {
+      await scheduler.tick();
+      await Service.updateOne({ _id: service._id }, { nextCheckAt: new Date(0) });
+      await scheduler.tick();
+      expect(scheduler.inFlightCount()).toBe(1);
+    } finally {
+      release();
+      await scheduler.stop();
+    }
+    expect(await Check.countDocuments({})).toBe(1);
+  });
+
   it('does not follow HTTP redirects', async () => {
     const result = await executeCheck(
       { url: `${redirectServer.baseUrl}/start`, timeoutMs: 500, expectedStatus: 200 },

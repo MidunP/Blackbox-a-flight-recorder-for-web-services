@@ -225,6 +225,36 @@ describe('Services API', () => {
     expect(await Check.countDocuments({ serviceId })).toBe(0);
   });
 
+  it('returns only the latest 20 checks per service in chronological order', async () => {
+    const services = await Service.create(
+      ['A', 'B', 'C'].map((name) => ({
+        name,
+        url: 'https://example.com',
+        intervalSec: 30,
+        timeoutMs: 500,
+      })),
+    );
+    const start = Date.now() - 60000;
+    await Check.insertMany(
+      services.slice(0, 2).flatMap((service) =>
+        Array.from({ length: 25 }, (_, i) => ({
+          serviceId: service._id,
+          at: new Date(start + i * 1000),
+          ok: true,
+          latencyMs: i,
+        })),
+      ),
+    );
+    const { body } = await request(app).get('/api/services').expect(200);
+    for (const service of body.services.slice(0, 2)) {
+      expect(service.recentChecks.map((c) => c.latencyMs)).toEqual(
+        Array.from({ length: 20 }, (_, i) => i + 5),
+      );
+      expect(service.recentChecks.every((c) => c.serviceId === service.id)).toBe(true);
+    }
+    expect(body.services[2].recentChecks).toEqual([]);
+  });
+
   it('validates malformed ObjectIds cleanly', async () => {
     const res = await request(app).get('/api/services/not-an-object-id');
     expect(res.status).toBe(400);

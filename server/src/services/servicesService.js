@@ -92,7 +92,21 @@ export function serializeCheck(doc) {
  * Lists all services sorted with down and failing services first, then alphabetically.
  */
 export async function listServices() {
-  const docs = await Service.find({}).lean();
+  // Limit inside the join so a sparkline never materializes the full retention window.
+  const docs = await Service.aggregate([
+    {
+      $lookup: {
+        from: Check.collection.name,
+        let: { id: '$_id' },
+        pipeline: [
+          { $match: { $expr: { $eq: ['$serviceId', '$$id'] } } },
+          { $sort: { at: -1 } },
+          { $limit: OVERVIEW_SPARKLINE_LIMIT },
+        ],
+        as: 'recentChecks',
+      },
+    },
+  ]);
   docs.sort((a, b) => {
     const rankDiff = (STATE_SORT_ORDER[a.state] ?? 9) - (STATE_SORT_ORDER[b.state] ?? 9);
     if (rankDiff !== 0) {
@@ -101,44 +115,9 @@ export async function listServices() {
     return a.name.localeCompare(b.name);
   });
 
-  if (docs.length === 0) {
-    return [];
-  }
-
-  const serviceIds = docs.map((doc) => doc._id);
-  const recentRaw = await Check.aggregate([
-    { $match: { serviceId: { $in: serviceIds } } },
-    { $sort: { at: -1 } },
-    {
-      $group: {
-        _id: '$serviceId',
-        checks: {
-          $push: {
-            id: { $toString: '$_id' },
-            serviceId: { $toString: '$serviceId' },
-            at: '$at',
-            ok: '$ok',
-            statusCode: '$statusCode',
-            latencyMs: '$latencyMs',
-            errorType: '$errorType',
-          },
-        },
-      },
-    },
-    {
-      $project: {
-        checks: { $slice: ['$checks', OVERVIEW_SPARKLINE_LIMIT] },
-      },
-    },
-  ]);
-
-  const checksByService = new Map(
-    recentRaw.map((entry) => [String(entry._id), entry.checks.reverse()]),
-  );
-
   return docs.map((doc) => ({
     ...serializeService(doc),
-    recentChecks: checksByService.get(String(doc._id)) ?? [],
+    recentChecks: doc.recentChecks.reverse().map(serializeCheck),
   }));
 }
 

@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../src/app.js';
@@ -6,6 +6,10 @@ import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
 
 describe('GET /api/health', () => {
   let mongod;
+
+  beforeAll(async () => {
+    mongod = await MongoMemoryServer.create();
+  }, 30_000);
 
   afterAll(async () => {
     await disconnectDatabase();
@@ -30,7 +34,6 @@ describe('GET /api/health', () => {
   });
 
   it('returns 200 when MongoDB is connected and reachable', async () => {
-    mongod = await MongoMemoryServer.create();
     await connectDatabase(mongod.getUri());
 
     const app = createApp();
