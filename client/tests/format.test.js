@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildMonitoringSummary,
   computeMedianLatency,
   computeUptimePercent,
   formatBeforeFailureOffset,
@@ -7,6 +8,8 @@ import {
   formatIncidentListDate,
   formatRelativeCheck,
   INVALID_URL_MESSAGE,
+  msToTimeoutSecInput,
+  timeoutSecToMs,
   validateServiceForm,
 } from '../src/api/format.js';
 
@@ -58,5 +61,54 @@ describe('client format and validation helpers', () => {
     expect(bad.url).toBe(INVALID_URL_MESSAGE);
     expect(bad.timeoutMs).toMatch(/10000 ms/);
     expect(bad.expectedStatus).toBeTruthy();
+  });
+
+  it('converts timeout seconds cleanly and validates seconds-based configurations', () => {
+    expect(msToTimeoutSecInput(500)).toBe('0.5');
+    expect(msToTimeoutSecInput(3000)).toBe('3');
+    expect(msToTimeoutSecInput(1250)).toBe('1.25');
+
+    expect(timeoutSecToMs('0.29')).toBe(290);
+    expect(timeoutSecToMs('0.5')).toBe(500);
+    expect(Number.isNaN(timeoutSecToMs(''))).toBe(true);
+    expect(Number.isNaN(timeoutSecToMs('-1'))).toBe(true);
+
+    const validSec = validateServiceForm({
+      name: 'Billing API',
+      url: 'https://api.example.com/health',
+      intervalSec: '60',
+      timeoutSec: '0.5',
+      expectedStatus: '204',
+    });
+    expect(validSec).toEqual({});
+
+    const overlapSec = validateServiceForm({
+      name: 'Billing API',
+      url: 'https://api.example.com/health',
+      intervalSec: '10',
+      timeoutSec: '10',
+      expectedStatus: '200',
+    });
+    expect(overlapSec.timeoutSec).toMatch(/less than 10 s/i);
+
+    const tinySec = validateServiceForm({
+      name: 'Billing API',
+      url: 'https://api.example.com/health',
+      intervalSec: '10',
+      timeoutSec: '0.05',
+      expectedStatus: '200',
+    });
+    expect(tinySec.timeoutSec).toMatch(/0\.1 s/);
+
+    const summary = buildMonitoringSummary({
+      intervalSec: 60,
+      timeoutMs: 500,
+      expectedStatus: 204,
+    });
+    expect(summary).toContain('every 1 minute');
+    expect(summary).toContain('HTTP 204');
+    expect(summary).toContain('0.5 s timeout');
+    expect(summary).toContain('3 consecutive failures');
+    expect(summary).toContain('2 consecutive successful checks');
   });
 });

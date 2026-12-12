@@ -18,6 +18,7 @@ import {
 } from '../../api/services.js';
 import { useDelayedLoading } from '../../api/useDelayedLoading.js';
 import { useLiveEvents } from '../../api/useLiveEvents.js';
+import { AppHeader } from '../../components/AppHeader.jsx';
 import { LatencyChart } from '../../components/LatencyChart.jsx';
 import { LiveBanner } from '../../components/LiveBanner.jsx';
 import { ServiceForm } from '../../components/ServiceForm.jsx';
@@ -176,153 +177,163 @@ export function ServicePage() {
   const medianLatency = computeMedianLatency(checks);
 
   return (
-    <main className={styles.page}>
-      <Link to="/" className={styles.backLink}>
-        ‹ All services
-      </Link>
+    <>
+      <AppHeader connectionState={connectionState} />
 
-      <LiveBanner connectionState={connectionState} />
+      <main className={styles.page}>
+        <Link to="/" className={styles.backLink}>
+          ‹ All services
+        </Link>
 
-      {showSkeleton && <ListSkeleton rows={4} />}
+        <LiveBanner connectionState={connectionState} />
 
-      {!loading && error && (
-        <section className={styles.panel} role="alert">
-          <p className={styles.errorText}>Couldn&apos;t load service. {error}</p>
-          <button type="button" className={styles.retryButton} onClick={() => void loadData()}>
-            Try again
-          </button>
-        </section>
-      )}
+        {showSkeleton && <ListSkeleton rows={4} />}
 
-      {!loading && !error && service && (
-        <>
-          <header className={styles.header}>
-            <div className={styles.headerText}>
-              <h1 className={styles.title} title={service.name}>
-                {service.name}
-              </h1>
-              <p className={styles.urlText} title={service.url}>
-                {service.url}
-              </p>
-            </div>
-            <StatusMark state={service.state} />
-          </header>
-
-          <div className={styles.rangeBar} role="group" aria-label="Time range">
-            {RANGE_OPTIONS.map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                className={`${styles.rangeButton} ${rangeKey === opt.key ? styles.rangeActive : ''}`}
-                aria-pressed={rangeKey === opt.key}
-                onClick={() => setRangeKey(opt.key)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <section className={styles.panel} aria-label="Service metrics and latency">
-            <div className={styles.metricsRow}>
-              <div>
-                <span className={styles.metricLabel}>Uptime</span>
-                <span className={`${styles.metricValue} tabular`}>{uptime ?? '—'}</span>
-              </div>
-              <div>
-                <span className={styles.metricLabel}>Median latency</span>
-                <span className={`${styles.metricValue} tabular`}>
-                  {medianLatency !== null ? `${medianLatency} ms` : '—'}
-                </span>
-              </div>
-              <div>
-                <span className={styles.metricLabel}>Checks</span>
-                <span className={`${styles.metricValue} tabular`}>{checks.length}</span>
-              </div>
-            </div>
-
-            <LatencyChart checks={checks} deploys={deploys} range={activeRange} />
-          </section>
-
-          <h2 className={styles.sectionHeading}>Incidents</h2>
-          <section className={styles.listGroup}>
-            {incidents.length === 0 ? (
-              <p className={styles.emptyText}>No incidents recorded for this service.</p>
-            ) : (
-              incidents.map((inc) => (
-                <Link key={inc.id} to={`/incidents/${inc.id}`} className={styles.incidentRow}>
-                  <span className="tabular">
-                    {formatIncidentListDate(inc.startedAt)} · {inc.firstError}
-                  </span>
-                  <span
-                    className={`${
-                      inc.status === 'open' ? styles.openBadge : styles.resolvedBadge
-                    } tabular`}
-                  >
-                    {inc.status === 'open'
-                      ? 'ongoing'
-                      : `resolved · ${formatDuration(inc.startedAt, inc.resolvedAt)}`}
-                  </span>
-                </Link>
-              ))
-            )}
-          </section>
-
-          <h2 className={styles.sectionHeading}>Settings</h2>
-          <section className={styles.panel}>
-            <ServiceForm
-              key={service.updatedAt}
-              initialValues={service}
-              submitLabel="Save changes"
-              onSubmit={handleSaveSettings}
-            />
-          </section>
-
-          <h2 className={styles.sectionHeading}>Delete service</h2>
-          <form className={styles.deletePanel} onSubmit={handleDelete}>
-            <p className={styles.deleteCopy}>
-              Type <strong>{service.name}</strong> to remove this service and its check history.
-            </p>
-            <label htmlFor="confirm-delete-name" className="sr-only">
-              Confirm service name
-            </label>
-            <input
-              id="confirm-delete-name"
-              type="text"
-              className={styles.deleteInput}
-              value={confirmName}
-              onChange={(e) => setConfirmName(e.target.value)}
-              placeholder={service.name}
-            />
-            {!getStoredAdminKey() && (
-              <>
-                <label htmlFor="delete-admin-key" className="sr-only">
-                  Admin key
-                </label>
-                <input
-                  id="delete-admin-key"
-                  type="password"
-                  className={styles.deleteInput}
-                  value={deleteAdminKey}
-                  onChange={(e) => setDeleteAdminKey(e.target.value)}
-                  placeholder="Admin key"
-                />
-              </>
-            )}
-            {deleteError && (
-              <p className={styles.errorText} role="alert">
-                {deleteError}
-              </p>
-            )}
-            <button
-              type="submit"
-              className={styles.deleteButton}
-              disabled={deleting || confirmName !== service.name}
-            >
-              {deleting ? 'Deleting…' : 'Delete service'}
+        {!loading && error && (
+          <section className={styles.panel} role="alert">
+            <p className={styles.errorText}>Couldn&apos;t load service. {error}</p>
+            <button type="button" className={styles.retryButton} onClick={() => void loadData()}>
+              Try again
             </button>
-          </form>
-        </>
-      )}
-    </main>
+          </section>
+        )}
+
+        {!loading && !error && service && (
+          <>
+            <header className={styles.header}>
+              <div className={styles.headerText}>
+                <h1 className={styles.title} title={service.name}>
+                  {service.name}
+                </h1>
+                <div className={styles.metaStrip}>
+                  <span className={styles.urlText} title={service.url}>
+                    {service.url}
+                  </span>
+                  <span className={styles.configTag}>Every {service.intervalSec} s</span>
+                  <span className={styles.configTag}>Timeout {service.timeoutMs} ms</span>
+                  <span className={styles.configTag}>Expect {service.expectedStatus}</span>
+                </div>
+              </div>
+              <StatusMark state={service.state} pill />
+            </header>
+
+            <div className={styles.rangeBar} role="group" aria-label="Time range">
+              {RANGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  className={`${styles.rangeButton} ${rangeKey === opt.key ? styles.rangeActive : ''}`}
+                  aria-pressed={rangeKey === opt.key}
+                  onClick={() => setRangeKey(opt.key)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <section className={styles.panel} aria-label="Service metrics and latency">
+              <div className={styles.metricsRow}>
+                <div>
+                  <span className={styles.metricLabel}>Uptime</span>
+                  <span className={`${styles.metricValue} tabular`}>{uptime ?? '—'}</span>
+                </div>
+                <div>
+                  <span className={styles.metricLabel}>Median latency</span>
+                  <span className={`${styles.metricValue} tabular`}>
+                    {medianLatency !== null ? `${medianLatency} ms` : '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className={styles.metricLabel}>Checks</span>
+                  <span className={`${styles.metricValue} tabular`}>{checks.length}</span>
+                </div>
+              </div>
+
+              <LatencyChart checks={checks} deploys={deploys} range={activeRange} />
+            </section>
+
+            <h2 className={styles.sectionHeading}>Incidents</h2>
+            <section className={styles.listGroup}>
+              {incidents.length === 0 ? (
+                <p className={styles.emptyText}>No incidents recorded for this service.</p>
+              ) : (
+                incidents.map((inc) => (
+                  <Link key={inc.id} to={`/incidents/${inc.id}`} className={styles.incidentRow}>
+                    <span className="tabular">
+                      {formatIncidentListDate(inc.startedAt)} · {inc.firstError}
+                    </span>
+                    <span
+                      className={`${
+                        inc.status === 'open' ? styles.openBadge : styles.resolvedBadge
+                      } tabular`}
+                    >
+                      {inc.status === 'open'
+                        ? 'ongoing ›'
+                        : `resolved · ${formatDuration(inc.startedAt, inc.resolvedAt)} ›`}
+                    </span>
+                  </Link>
+                ))
+              )}
+            </section>
+
+            <h2 className={styles.sectionHeading}>Settings</h2>
+            <section className={styles.formPanel}>
+              <ServiceForm
+                key={service.id}
+                mode="edit"
+                initialValues={service}
+                submitLabel="Save changes"
+                onSubmit={handleSaveSettings}
+              />
+            </section>
+
+            <h2 className={styles.sectionHeading}>Delete service</h2>
+            <form className={styles.deletePanel} onSubmit={handleDelete}>
+              <p className={styles.deleteCopy}>
+                Type <strong>{service.name}</strong> to remove this service and its check history.
+              </p>
+              <label htmlFor="confirm-delete-name" className="sr-only">
+                Confirm service name
+              </label>
+              <input
+                id="confirm-delete-name"
+                type="text"
+                className={styles.deleteInput}
+                value={confirmName}
+                onChange={(e) => setConfirmName(e.target.value)}
+                placeholder={service.name}
+              />
+              {!getStoredAdminKey() && (
+                <>
+                  <label htmlFor="delete-admin-key" className="sr-only">
+                    Admin key
+                  </label>
+                  <input
+                    id="delete-admin-key"
+                    type="password"
+                    className={styles.deleteInput}
+                    value={deleteAdminKey}
+                    onChange={(e) => setDeleteAdminKey(e.target.value)}
+                    placeholder="Admin key"
+                  />
+                </>
+              )}
+              {deleteError && (
+                <p className={styles.errorText} role="alert">
+                  {deleteError}
+                </p>
+              )}
+              <button
+                type="submit"
+                className={styles.deleteButton}
+                disabled={deleting || confirmName !== service.name}
+              >
+                {deleting ? 'Deleting…' : 'Delete service'}
+              </button>
+            </form>
+          </>
+        )}
+      </main>
+    </>
   );
 }

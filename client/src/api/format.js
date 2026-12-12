@@ -1,4 +1,86 @@
 export const INVALID_URL_MESSAGE = 'Enter a full address, such as https://api.example.com/health';
+export const FAILURES_TO_OPEN_INCIDENT = 3;
+export const SUCCESSES_TO_RESOLVE_INCIDENT = 2;
+export const INTERVAL_PRESETS = [10, 30, 60, 300];
+export const EXPECTED_STATUS_PRESETS = [200, 201, 204];
+
+/**
+ * Formats integer timeout milliseconds into a clean human-readable seconds input string.
+ * @param {number | null | undefined} timeoutMs
+ * @returns {string}
+ */
+export function msToTimeoutSecInput(timeoutMs) {
+  if (typeof timeoutMs !== 'number' || !Number.isFinite(timeoutMs)) {
+    return '3';
+  }
+  return String(Number((timeoutMs / 1000).toFixed(3)));
+}
+
+/**
+ * Converts a seconds input string or number into integer milliseconds without float drift.
+ * Returns NaN for blank or invalid numeric inputs.
+ * @param {string | number | null | undefined} value
+ * @returns {number}
+ */
+export function timeoutSecToMs(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw || !/^\d+(\.\d+)?$/.test(raw)) {
+    return NaN;
+  }
+  const secs = Number(raw);
+  if (!Number.isFinite(secs)) {
+    return NaN;
+  }
+  return Math.round(secs * 1000);
+}
+
+/**
+ * Formats check intervals concisely in seconds or exact minutes.
+ * @param {number} intervalSec
+ * @returns {string}
+ */
+export function formatIntervalReadable(intervalSec) {
+  if (!Number.isInteger(intervalSec) || intervalSec < 10) {
+    return 'your chosen interval';
+  }
+  if (intervalSec >= 60 && intervalSec % 60 === 0) {
+    const mins = intervalSec / 60;
+    return mins === 1 ? '1 minute' : `${mins} minutes`;
+  }
+  return `${intervalSec} seconds`;
+}
+
+/**
+ * Formats timeout milliseconds into readable seconds text (e.g. "0.5 s", "3 s").
+ * @param {number} timeoutMs
+ * @returns {string}
+ */
+export function formatTimeoutReadable(timeoutMs) {
+  if (!Number.isFinite(timeoutMs) || timeoutMs < 100) {
+    return 'your request timeout';
+  }
+  return `${msToTimeoutSecInput(timeoutMs)} s`;
+}
+
+/**
+ * Builds an accurate monitoring summary strictly from real backend transition thresholds.
+ * @param {{ intervalSec: number, timeoutMs: number, expectedStatus: number }} config
+ * @returns {string}
+ */
+export function buildMonitoringSummary({ intervalSec, timeoutMs, expectedStatus }) {
+  const intervalText = formatIntervalReadable(intervalSec);
+  const timeoutValid =
+    Number.isInteger(timeoutMs) &&
+    timeoutMs >= 100 &&
+    (!Number.isInteger(intervalSec) || timeoutMs < intervalSec * 1000);
+  const statusValid =
+    Number.isInteger(expectedStatus) && expectedStatus >= 100 && expectedStatus <= 599;
+
+  const expectation = statusValid ? ` expecting HTTP ${expectedStatus}` : '';
+  const deadline = timeoutValid ? ` with a ${formatTimeoutReadable(timeoutMs)} timeout` : '';
+
+  return `Blackbox will check this endpoint every ${intervalText}${expectation}${deadline}. An incident opens after ${FAILURES_TO_OPEN_INCIDENT} consecutive failures and resolves after ${SUCCESSES_TO_RESOLVE_INCIDENT} consecutive successful checks.`;
+}
 
 /**
  * Formats a compact relative timestamp such as "checked 6s ago".
@@ -163,12 +245,28 @@ export function computeMedianLatency(checks) {
 }
 
 /**
+ * Parses an optional whole integer string cleanly (empty or non-digits -> NaN).
+ * @param {string | number | null | undefined} value
+ * @returns {number}
+ */
+function parseStrictInt(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw || !/^\d+$/.test(raw)) {
+    return NaN;
+  }
+  return Number(raw);
+}
+
+/**
  * Validates service form fields consistently on blur and submit.
+ * Supports either direct `timeoutMs` or human-readable `timeoutSec` input.
+ *
  * @param {{
  *   name: string,
  *   url: string,
  *   intervalSec: string | number,
- *   timeoutMs: string | number,
+ *   timeoutMs?: string | number,
+ *   timeoutSec?: string | number,
  *   expectedStatus: string | number
  * }} values
  * @returns {Record<string, string>}
@@ -197,13 +295,40 @@ export function validateServiceForm(values) {
     errors.url = INVALID_URL_MESSAGE;
   }
 
-  const intervalSec = Number(values.intervalSec);
-  if (!Number.isInteger(intervalSec) || intervalSec < 10 || intervalSec > 3600) {
+  const intervalRaw = String(values.intervalSec ?? '').trim();
+  const intervalSec = parseStrictInt(intervalRaw);
+  if (!intervalRaw) {
+    errors.intervalSec = 'Enter a check interval between 10 and 3600 seconds.';
+  } else if (!Number.isInteger(intervalSec) || intervalSec < 10 || intervalSec > 3600) {
     errors.intervalSec = 'Enter a whole number between 10 and 3600 seconds.';
   }
 
-  const timeoutMs = Number(values.timeoutMs);
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 100) {
+  const usingSeconds = values.timeoutSec !== undefined;
+  const timeoutMs = usingSeconds
+    ? timeoutSecToMs(values.timeoutSec)
+    : parseStrictInt(values.timeoutMs);
+
+  if (usingSeconds) {
+    const rawSec = String(values.timeoutSec ?? '').trim();
+    if (!rawSec) {
+      errors.timeoutSec = 'Enter a request timeout in seconds (at least 0.1 s).';
+    } else if (!Number.isInteger(timeoutMs) || timeoutMs < 100) {
+      errors.timeoutSec = 'Enter a timeout of at least 0.1 s (100 ms).';
+    } else if (timeoutMs > 3_599_999) {
+      errors.timeoutSec = 'Timeout must be under 3600 seconds.';
+    } else if (
+      Number.isInteger(intervalSec) &&
+      intervalSec >= 10 &&
+      timeoutMs >= intervalSec * 1000
+    ) {
+      errors.timeoutSec = `Timeout must be less than ${intervalSec} s (${intervalSec * 1000} ms) so checks cannot overlap.`;
+    }
+    if (errors.timeoutSec) {
+      errors.timeoutMs = errors.timeoutSec;
+    }
+  } else if (!String(values.timeoutMs ?? '').trim()) {
+    errors.timeoutMs = 'Enter a timeout of at least 100 ms.';
+  } else if (!Number.isInteger(timeoutMs) || timeoutMs < 100) {
     errors.timeoutMs = 'Enter a timeout of at least 100 ms.';
   } else if (
     Number.isInteger(intervalSec) &&
@@ -213,8 +338,14 @@ export function validateServiceForm(values) {
     errors.timeoutMs = `Timeout must be less than ${intervalSec * 1000} ms (the check interval).`;
   }
 
-  const expectedStatus = Number(values.expectedStatus);
-  if (!Number.isInteger(expectedStatus) || expectedStatus < 100 || expectedStatus > 599) {
+  const statusRaw = String(values.expectedStatus ?? '').trim();
+  const expectedStatus = parseStrictInt(statusRaw);
+  if (
+    !statusRaw ||
+    !Number.isInteger(expectedStatus) ||
+    expectedStatus < 100 ||
+    expectedStatus > 599
+  ) {
     errors.expectedStatus = 'Enter an HTTP status code from 100 to 599.';
   }
 
