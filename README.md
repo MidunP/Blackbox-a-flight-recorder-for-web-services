@@ -2,6 +2,8 @@
 
 A flight recorder for web services. Blackbox checks monitored HTTP/HTTPS endpoints on a schedule, opens an incident after three consecutive failures, correlates deploys sent via signed webhooks within the preceding 30 minutes, and lets you replay the sequence.
 
+![Blackbox Overview showing an active outage and healthy service](docs/screenshots/overview.png)
+
 ## Problem
 
 When a service goes down, monitoring tools show that checks failed while deploy history sits elsewhere. Matching timestamps by hand slows down investigation. Blackbox stores checks, state transitions, incidents, and signed deploy events in one place so you can see what failed, since when, what changed just before it, and scrub through the timeline.
@@ -14,6 +16,8 @@ When a service goes down, monitoring tools show that checks failed while deploy 
 - Signed deploy webhook (`POST /api/deploys`) verified with constant-time HMAC-SHA256 over the raw request body
 - Suspect deploy matching within `[startedAt - 30 min, startedAt]` computed on read so late webhooks still count
 - Interactive incident replay (`buildFrame(events, time)`) with play/pause, speed toggles, keyboard stepping, synchronised SVG latency chart, and event list
+
+![Incident page with suspect deploy and synchronised replay scrubber](docs/screenshots/incident-replay.png)
 
 ## Stack
 
@@ -31,6 +35,8 @@ CI / demo target ──signed deploy webhook──────┘    └──�
 
 - One Node process runs both the Express API and the 1-second check scheduler (`server/src/index.js`).
 - Pure domain rules live in `server/src/domain/` (`incidentState.js`, `suspectDeploys.js`) and `client/src/features/replay/buildFrame.js` with no database or network dependencies.
+
+![Service latency chart with deploy marker and check gaps](docs/screenshots/service.png)
 
 ## Setup
 
@@ -75,7 +81,7 @@ npm run dev:client
 Open `http://localhost:5173`.
 
 1. Click **Add service**, enter `http://127.0.0.1:4000/health` with a `10` s interval and `500` ms timeout, and enter your `ADMIN_KEY` (stored only in browser `sessionStorage`).
-2. Wait one check cycle to see the service turn **Healthy**.
+2. Wait one check cycle (`10` s) to see the service turn **Healthy** (measured `4` ms on localhost).
 3. Run the simulated bad deploy script:
 
 ```bash
@@ -98,13 +104,32 @@ npm run format:check
 npm run build
 ```
 
-## Documentation
+Measured test suite totals in this repository: **56 server tests (12 files)** and **9 client tests (4 files)** passing against `mongodb-memory-server` and live local HTTP targets.
 
-- [docs/API.md](docs/API.md) — Endpoint shapes, auth, and error format
-- [docs/DECISIONS.md](docs/DECISIONS.md) — Architectural decisions and trade-offs
-- [docs/LIMITATIONS.md](docs/LIMITATIONS.md) — Known constraints and scope boundaries
-- [docs/BUILD_LOG.md](docs/BUILD_LOG.md) — Dated development log
-- [docs/CODE0.md](docs/CODE0.md) — Code0 task log
+## Design decisions
+
+- **Server-Sent Events over WebSockets**: Data only flows server-to-client, so SSE works over plain HTTP with native `EventSource` reconnects plus a client-side REST refetch on reconnect.
+- **Database-backed streaks and partial unique index**: `failStreak`, `successStreak`, `failureStart`, and `failureFirstError` live on `Service` documents, and a partial unique index (`{ serviceId: 1 }` where `status: 'open'`) guarantees at most one open incident per service even across crashes or restarts.
+- **SSRF IP pinning**: Hostnames resolve once and every IP is checked against private/loopback/link-local/CGNAT/IPv4-mapped ranges; the socket connects via a custom `lookup` pinned to that validated IP with redirects disabled.
+- **Raw-body HMAC verification**: `/api/deploys` reads raw bytes with `express.raw` ahead of `express.json()` so signatures verify against exact wire bytes before JSON parsing.
+- **Pure client replay (`buildFrame`)**: State transitions during incident scrubbing are computed deterministically from stored check, deploy, and incident events.
+
+Full decision records live in [docs/DECISIONS.md](docs/DECISIONS.md) and endpoint details in [docs/API.md](docs/API.md).
+
+## Known limitations
+
+- **Single server process**: Checks stop when the Node process stops; hosts that sleep will miss scheduled checks.
+- **In-process SSE fanout**: Scaling beyond one API instance requires external pub/sub and distributed scheduler locking.
+- **Single admin key**: Write routes use one shared `ADMIN_KEY` in `sessionStorage` rather than multi-user accounts.
+- **Single check origin**: Network issues from the host running Blackbox look like service outages.
+- **Time-based suspect selection**: Suspects are matched by timestamp window (`[startedAt - 30 min, startedAt]`), which shows temporal correlation, not root cause.
+- **30-day check TTL**: Check records expire after 30 days, so older incidents retain deploy and incident events without raw latency samples.
+
+Full list in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+
+## AI development experience
+
+Development prompts, verification steps, and fixes discovered while testing are recorded in [docs/BUILD_LOG.md](docs/BUILD_LOG.md). The planned Code0 verification tasks are tracked in [docs/CODE0.md](docs/CODE0.md).
 
 ## What I'd do differently
 

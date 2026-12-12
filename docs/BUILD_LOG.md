@@ -102,3 +102,23 @@ Work completed:
   - Caught and fixed backward `ArrowLeft` stalling on equal-timestamp events (`check` + `incident_opened`) by stepping to strictly earlier/later timestamps.
   - `npm test`: 10 server files (47 tests) + 2 client files (6 tests) = 53 tests passing; `vite build` (69 modules), `eslint .`, and `prettier --check .` clean.
   - Headless Chrome CDP verification at `375 px`: verified `ArrowRight`/`ArrowLeft` stepping across all 9 timeline events, `Home`/`End` jumps, `Space` Play/Pause toggle, `aria-valuetext` updates, zero overflow, and `0` browser exceptions.
+
+## 2026-12-12 — Phase 6 engineering review
+
+> now act like a senior engineer and evaluate all the code generated and ensure chnages and fixes and make sure to make best generated code make review , suggest chnages and ensure fixes to push the app to limit for better output. i need u toi think before code ensure dont make assumption give break with proof
+
+### Evidence and corrections
+
+- The baseline server run passed 50 of 51 tests. The connected health test exceeded five seconds with MongoDB startup inside the test. The final working tree uses one shared setup hook for that database. The endpoint assertion keeps its original time limit.
+- Before changes, a simulated 300 ms DNS lookup with a 100 ms deadline returned network_error. The checker now returns timeout and gives HTTP only the remaining budget. The underlying OS lookup can finish later.
+- Forcing a pending service due again produced two concurrent checks. The single-process scheduler now excludes active service IDs until persistence finishes. The regression asserts one active task and one saved check.
+- One healthy and one unchecked service produced an all-operational headline. The summary now reports one of two operational. The service detail now trims expired records on live events, removes duplicate IDs and orders late deploys. The one-hour regression drops an expired failure and reports 100.0% uptime.
+- The overview grouped every check before slicing. A bounded MongoDB lookup now selects the newest 20 per service before returning them in chronological order. The API test covers two 25-check histories and one empty service. No database speedup was measured.
+- The demo script fell back to the first unrelated registration. Automatic selection now requires one exact demo health URL. Explicit SERVICE_ID remains supported.
+- Replay now sorts once per timeline. On Node 24.12.0, 8,640 synthetic successful checks at ten-second spacing produced identical frames at 50 timestamps spaced 1,700 seconds apart. Five batches took 630, 566, 581, 587 and 598 ms with sorting on every frame and 132, 164, 125, 117 and 119 ms with the sorted input reused. This excludes painting and network time.
+
+### Verification and remaining work
+
+- npm test passed 55 server and 9 client tests, including the scheduler restart scenario. Lint, production build and formatting passed.
+- Manual failure drills, a clean README-only setup and browser verification of the revised UI remain open. The review focused on check execution, API data flow, live metrics, replay and demo selection. It did not audit every line or dependency.
+- Next reliability test to add is an interrupted recovery write. Service state and incident resolution are separate writes. Simulate a stop between them and verify the stored incident converges after restart.
