@@ -19,3 +19,8 @@ Work completed:
 - Verified `npm run lint`, `npm run format:check`, `npm run build` (`vite build`), and `npm test` (2 test files, 7 tests passing via `mongodb-memory-server`).
 - Verified live server + Vite proxy (`503` while DB down, auto-reconnected to `200` when temporary `mongod 7.0.24` started on `127.0.0.1:27017`, `200` through `http://localhost:5173/api/health`).
 - Unfinished in Phase 0: confirm Code0 CLI / Frigga sign-in and opening the repo in Code0; start persistent local MongoDB (Docker Desktop / `mongod`) or configure Atlas `MONGODB_URI` in `.env`.
+- Phase 0 local MongoDB started: `mongod-x64-win32-7.0.24.exe` running locally on `127.0.0.1:27017` (`.data/mongo`, ignored by git) and verified with Mongoose `ping()` (`{ ok: 1 }`). Moving to Phase 1 (Code0 / Frigga sign-in remains for user verification).
+
+## 2026-12-12 — Phase 1: Services and checks
+
+Started Phase 1: service model, CRUD + Zod validation, admin key middleware, SSRF/DNS-rebinding URL guard, HTTP checker + scheduler, and demo target.
