@@ -77,3 +77,21 @@
 - **Choice**: Return `503 DATABASE_UNAVAILABLE` immediately on API data routes when Mongoose is disconnected, trigger reconnect retries on `disconnected` events, and pre-warm `mongodb-memory-server` once in Vitest `globalSetup.js` alongside `.gitattributes` LF normalization.
 - **Alternative**: Letting Mongoose buffer commands for 10 s and letting parallel Vitest workers race to download `mongod` on a fresh clone.
 - **Reason**: Observed failures during database-drop manual drills and fresh-clone testing on Windows (`10 s` hook timeout across 7 concurrent workers and `CRLF` Prettier mismatches) proved both safeguards necessary for reliable fresh-clone runs.
+
+## Manual theme toggle paired with `prefers-color-scheme`
+
+- **Choice**: Layer an explicit `data-theme="light"|"dark"` override persisted in `localStorage` (`blackbox_theme`) in `AppHeader.jsx` alongside `prefers-color-scheme: dark` media tokens and cool slate inset surfaces (`--surface-inset`) in `client/src/styles/tokens.css`.
+- **Alternative**: Relying exclusively on OS system preference without a UI control.
+- **Reason**: Lets operators switch between daylight and darkroom inspection views directly inside the top instrument bar without leaving the active incident or chart while preserving high contrast and `DESIGN.md` semantic palette tokens.
+
+## Human-readable timeout seconds & SSE-safe form identity
+
+- **Choice**: Display and validate service timeouts in seconds in `ServiceForm.jsx` while converting via `Math.round(seconds * 1000)` (`timeoutSecToMs`) to preserve the integer millisecond backend API contract (`100..3599999`), key the edit form on `service.id` (instead of `service.updatedAt`), and ignore background SSE updates while `dirty` is true.
+- **Alternative**: Exposing raw milliseconds in forms and remounting `<ServiceForm>` on `service.updatedAt`.
+- **Reason**: Reading `ServicePage.jsx` and `scheduler.js` proved that scheduled checks mutate `Service.updatedAt` every 10–30 seconds via Mongoose timestamps, causing SSE `check.recorded` events to remount Settings and wipe active edits. Seconds inputs plus `service.id` keying and synchronous `valuesRef` updates keep typing resilient without changing backend schemas.
+
+## Tinted segmented presets alongside a single primary CTA
+
+- **Choice**: Style check interval (`10 s`, `30 s`, `1 min`, `5 min`, `Custom`), expected HTTP status (`200 OK`, `201`, `204`, `Custom`), overview filter, and range selectors as inset segmented controls with elevated active pills (`--surface` + `--accent` outline), reserving the solid `--accent` fill exclusively for the primary submit/page CTA.
+- **Alternative**: Rendering multiple solid accent buttons or plain browser number boxes.
+- **Reason**: Satisfies `DESIGN.md`'s rule limiting each view to one primary CTA while delivering fast Apple-style segmented selection and auto-opening custom inputs when editing non-preset service configurations.

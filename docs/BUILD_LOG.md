@@ -137,3 +137,28 @@ Work completed:
 - Fresh clone verification from GitHub (`https://github.com/MidunP/Blackbox-a-flight-recorder-for-web-services.git`) using README steps completed end-to-end in `416 s` (`6 min 56 s`): `git clone` (`3 s`), `npm install` + `.env` (`379 s`), `npm test` + `lint` + `format:check` + `build` (`411 s`), and live `/api/health`, demo target, and Vite proxy returning `200`.
 - Captured live desktop UI screenshots (`docs/screenshots/overview.png`, `docs/screenshots/service.png`, `docs/screenshots/incident-replay.png`), updated `README.md`, and ran a full git history secret scan (`0` secrets or `.env` files committed).
 - Remaining user tasks in Phase 7: record the 2-minute demo video, complete the Code0 log (`docs/CODE0.md`), rehearse module walkthroughs, and submit the repository link.
+
+## 2026-12-12 — UI/UX Polish, Chart Interactivity, and Service Configuration Redesign
+
+Prompts:
+
+> i need us to use a better ui and ux verision this feels so baisc and auraless
+> Redesign and improve the existing Add Service and Edit Service experience in Blackbox. ...
+> yes also make changes to make this mor eintercative thaan ever use cool colours and ex apple dseighns minimal yet impressive
+
+Work completed:
+
+- Added unified top bar (`client/src/components/AppHeader.jsx` + `.module.css`) with geometric waveform SVG logo, static live SSE status indicator, Light/Dark theme switch (`localStorage` `'blackbox_theme'` + `data-theme` attribute), and single primary CTA slot; updated `NotFoundPage` in `App.jsx` to match.
+- Refined `client/src/styles/tokens.css` with `DESIGN.md`-aligned light/dark contrast tokens (`--surface-inset`, `--control-border`, `--focus-ring`, `--accent-bg`, `--ok-bg`, `--warn-bg`, `--down-bg`, `--shadow-surface`, `--shadow-segment`).
+- Upgraded `OverviewPage`, `ServicePage`, `IncidentPage`, `StatusMark`, `Sparkline`, `LatencyChart`, and `IncidentReplay`:
+  - Added status pills (`StatusMark pill`), semantic `Sparkline` fill/error dots, Overview left-accent summary card + `Inspect active incident ›` jump link + `All / Issues / Healthy` segmented filter strip.
+  - Upgraded `LatencyChart.jsx` with hover/click-to-pin telemetry bar + crosshair inspecting both check outcomes and deploy markers plus keyboard `ArrowLeft`/`ArrowRight`/`Escape` scrubbing.
+  - Added `IncidentReplay.jsx` explicit `‹`/`›` step buttons, 4-cell live frame telemetry readout (`Replay time`, `Failure streak`, `Last check`, `Active deploy`), and container-bounded auto-scrolling on `.eventList` so stepping never jumps outer page scroll.
+- Redesigned `ServiceForm.jsx`, `ServiceForm.module.css`, `ServiceFormPage.jsx`, and `ServiceFormPage.module.css`:
+  - Constrained form workflow to `~680 px` (`712 px` outer incl. padding), grouped into hairline-separated `Service details`, `Monitoring configuration`, and `Authorization` sections with monitoring overview copy, contextual URL guidance, plain-language admin key hint + show/hide toggle, and `"Start monitoring"` / `"Save changes"` primary labels.
+  - Added segmented interval presets (`10 s`, `30 s`, `1 min`, `5 min`, `Custom`), expected HTTP response presets (`200 OK`, `201`, `204`, `Custom`), seconds-based timeout conversion (`msToTimeoutSecInput` / `timeoutSecToMs` in `client/src/api/format.js`) preserving integer milliseconds over the API, dynamic **Live monitoring summary** (`buildMonitoringSummary`) derived from `FAILURES_TO_OPEN_INCIDENT = 3` and `SUCCESSES_TO_RESOLVE_INCIDENT = 2`, synchronous `submittingRef` double-submit lock, `valuesRef` same-tick state synchronization, server validation/URL error field mapping, and fixed SSE `check.recorded` edit wipes in `ServicePage.jsx` by keying `<ServiceForm>` on `service.id` with dirty-state protection.
+- Verification:
+  - `npm test`: `12` server test files (`56` tests) + `4` client test files (`10` tests, including new unit tests in `client/tests/format.test.js`) passing.
+  - `npm run lint`, `npm run format:check`, and `npm run build` clean.
+  - Headless Chrome CDP verification (`verify-service-form-e2e.mjs`, `verify-ui-upgrade.mjs`, `verify-phase5-replay.mjs`, `capture-form-shots.mjs`, `capture-screenshots.mjs`): verified untouched initial state, focus-first-error, live cross-field interval/timeout bounds, `401` key rejection + value preservation, double-submit deduplication (`1` service created), live SSE check firing mid-edit on Settings without clearing dirty input, custom preset reload (`20 s` / `201`), chart keyboard pin/unpin, zero horizontal overflow across `375 px`, `768 px`, `640 px` (`200%` zoom), and `1280 px` desktop in both light and dark modes with `0` browser exceptions.
+  - Refreshed `docs/screenshots/{overview,service,incident-replay}.png` and compared before/after captures of Add Service and Settings screens.
