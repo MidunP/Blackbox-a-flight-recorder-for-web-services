@@ -22,3 +22,12 @@ export async function fetchIncident(id, signal) {
   const data = await apiRequest(`/api/incidents/${encodeURIComponent(id)}`, { signal });
   return data.incident;
 }
+
+/**
+ * @param {string} id
+ * @param {AbortSignal} [signal]
+ */
+export async function fetchIncidentReplay(id, signal) {
+  const data = await apiRequest(`/api/incidents/${encodeURIComponent(id)}/replay`, { signal });
+  return data.replay;
+}

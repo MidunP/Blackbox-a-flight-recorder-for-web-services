@@ -1,0 +1,216 @@
+.panel {
+  background-color: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-group);
+  padding: var(--space-3);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.playbackGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.playButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: var(--radius-control);
+  background-color: var(--accent);
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity var(--duration-interaction) var(--ease-out);
+}
+
+.playButton:hover {
+  opacity: 0.9;
+}
+
+.speedGroup {
+  display: inline-flex;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.speedButton {
+  padding: 6px 10px;
+  border: none;
+  border-right: 1px solid var(--separator);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--text-secondary-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.speedButton:last-child {
+  border-right: none;
+}
+
+.speedActive {
+  background-color: var(--surface-subtle);
+  color: var(--text);
+}
+
+.stateSummary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-secondary-size);
+}
+
+.clockTime {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.scrubberBlock {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.markerTrack {
+  position: relative;
+  height: 20px;
+}
+
+.markerButton {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  background: none;
+  border: none;
+  padding: 0 4px;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.deployMarker {
+  color: var(--accent);
+}
+
+.failureMarker {
+  color: var(--down);
+}
+
+.slider {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.timeAxis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-secondary);
+  font-size: var(--text-secondary-size);
+}
+
+.keyboardHint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-secondary-size);
+}
+
+.retentionNotice {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background-color: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: var(--text-secondary-size);
+}
+
+.eventList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-control);
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.eventItem {
+  border-bottom: 1px solid var(--separator);
+}
+
+.eventItem:last-child {
+  border-bottom: none;
+}
+
+.eventRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-secondary-size);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duration-interaction) var(--ease-out);
+}
+
+.eventRow:hover {
+  background-color: var(--surface-hover);
+}
+
+.eventRowActive {
+  border-left-color: var(--accent);
+  background-color: var(--surface-subtle);
+  font-weight: 600;
+}
+
+.eventTime {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.eventDesc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eventTag {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.eventFail {
+  color: var(--down);
+}
+
+.eventOk {
+  color: var(--ok);
+}
+
+.eventDeploy {
+  color: var(--accent);
+}

@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatBeforeFailureOffset, formatDuration, formatExactTime } from '../../api/format.js';
-import { fetchIncident } from '../../api/incidents.js';
+import { fetchIncident, fetchIncidentReplay } from '../../api/incidents.js';
 import { useDelayedLoading } from '../../api/useDelayedLoading.js';
 import { useLiveEvents } from '../../api/useLiveEvents.js';
 import { LiveBanner } from '../../components/LiveBanner.jsx';
 import { ListSkeleton } from '../../components/Skeleton.jsx';
+import { IncidentReplay } from '../replay/IncidentReplay.jsx';
 import styles from './IncidentPage.module.css';
 
 export function IncidentPage() {
   const { id } = useParams();
   const [incident, setIncident] = useState(null);
+  const [replay, setReplay] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -24,8 +26,12 @@ export function IncidentPage() {
       }
       setError(null);
       try {
-        const data = await fetchIncident(id, signal);
-        setIncident(data);
+        const [incData, replayData] = await Promise.all([
+          fetchIncident(id, signal),
+          fetchIncidentReplay(id, signal),
+        ]);
+        setIncident(incData);
+        setReplay(replayData);
       } catch (err) {
         if (err instanceof Error && err.name === 'AbortError') {
           return;
@@ -162,6 +168,17 @@ export function IncidentPage() {
               )}
             </div>
           </section>
+
+          {replay && (
+            <section aria-labelledby="replay-heading">
+              <div className={styles.sectionHeader}>
+                <h2 id="replay-heading" className={styles.sectionHeading}>
+                  Replay
+                </h2>
+              </div>
+              <IncidentReplay replay={replay} />
+            </section>
+          )}
         </>
       )}
     </main>
