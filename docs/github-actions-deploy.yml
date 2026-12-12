@@ -1,0 +1,39 @@
+# Sample GitHub Actions step to notify Blackbox after a production deployment.
+# Configure repository secrets:
+#   BLACKBOX_URL             e.g. https://blackbox.example.com
+#   BLACKBOX_SERVICE_ID      Mongo ObjectId of the registered service
+#   BLACKBOX_WEBHOOK_SECRET  Matches DEPLOY_WEBHOOK_SECRET on the Blackbox server
+
+name: Notify Blackbox deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy-and-notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify Blackbox of deploy
+        env:
+          BLACKBOX_URL: ${{ secrets.BLACKBOX_URL }}
+          BLACKBOX_SERVICE_ID: ${{ secrets.BLACKBOX_SERVICE_ID }}
+          BLACKBOX_WEBHOOK_SECRET: ${{ secrets.BLACKBOX_WEBHOOK_SECRET }}
+          COMMIT_SHA: ${{ github.sha }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          COMMIT_AUTHOR: ${{ github.actor }}
+        run: |
+          PAYLOAD=$(node -e '
+            console.log(JSON.stringify({
+              serviceId: process.env.BLACKBOX_SERVICE_ID,
+              commitSha: process.env.COMMIT_SHA,
+              message: process.env.COMMIT_MESSAGE.split("\n")[0],
+              author: process.env.COMMIT_AUTHOR,
+              deployedAt: new Date().toISOString(),
+            }));
+          ')
+          SIGNATURE="sha256=$(printf '%s' "$PAYLOAD" | openssl dgst -sha256 -hmac "$BLACKBOX_WEBHOOK_SECRET" -hex | awk '{print $NF}')"
+          curl -fsS -X POST "$BLACKBOX_URL/api/deploys" \
+            -H "Content-Type: application/json" \
+            -H "X-Blackbox-Signature: $SIGNATURE" \
+            --data-raw "$PAYLOAD"

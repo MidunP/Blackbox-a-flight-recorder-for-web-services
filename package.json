@@ -12,6 +12,7 @@
     "dev:server": "npm --workspace=server run dev",
     "dev:client": "npm --workspace=client run dev",
     "dev:demo": "npm --workspace=demo-target run dev",
+    "demo:bad-deploy": "node demo-target/src/simulateBadDeploy.js",
     "build": "npm --workspace=client run build",
     "test": "npm --workspace=server test",
     "lint": "eslint .",
