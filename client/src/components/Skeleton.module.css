@@ -1,0 +1,32 @@
+.group {
+  background-color: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-group);
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--separator);
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.bar {
+  height: 14px;
+  border-radius: 6px;
+  background-color: var(--skeleton-fill);
+}
+
+.title {
+  width: 240px;
+  max-width: 70%;
+  height: 28px;
+  margin-bottom: var(--space-3);
+}

@@ -9,7 +9,7 @@ export default [
   },
   js.configs.recommended,
   {
-    files: ['server/**/*.js', 'demo-target/**/*.js'],
+    files: ['server/**/*.js', 'demo-target/**/*.js', 'client/vite.config.js'],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',

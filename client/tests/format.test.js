@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import {
+  computeMedianLatency,
+  computeUptimePercent,
+  formatBeforeFailureOffset,
+  formatDuration,
+  formatIncidentListDate,
+  formatRelativeCheck,
+  INVALID_URL_MESSAGE,
+  validateServiceForm,
+} from '../src/api/format.js';
+
+describe('client format and validation helpers', () => {
+  it('formats relative check timestamps, durations, and deploy offsets', () => {
+    const now = 1_700_000_000_000;
+    expect(formatRelativeCheck(null, now)).toBe('never checked');
+    expect(formatRelativeCheck(new Date(now - 6000), now)).toBe('checked 6s ago');
+    expect(formatRelativeCheck(new Date(now - 125_000), now)).toBe('checked 2m ago');
+    expect(formatDuration(new Date(now - 252_000), now)).toBe('4 min 12 s');
+    expect(formatBeforeFailureOffset(new Date(now - 120_000), new Date(now))).toBe(
+      '2 min before failure',
+    );
+    expect(formatIncidentListDate(new Date(now), now)).toMatch(/^Today \d{2}:\d{2}$/);
+  });
+
+  it('computes uptime and median latency while excluding failed checks from latency', () => {
+    expect(computeUptimePercent([])).toBeNull();
+    expect(computeMedianLatency([])).toBeNull();
+
+    const checks = [
+      { ok: true, latencyMs: 100 },
+      { ok: false, latencyMs: 5000 },
+      { ok: true, latencyMs: 140 },
+      { ok: true, latencyMs: 200 },
+    ];
+    expect(computeUptimePercent(checks)).toBe('75.0%');
+    expect(computeMedianLatency(checks)).toBe(140);
+  });
+
+  it('validates service form fields including URL copy and timeout < interval rule', () => {
+    const ok = validateServiceForm({
+      name: 'Checkout API',
+      url: 'https://api.example.com/health',
+      intervalSec: 30,
+      timeoutMs: 3000,
+      expectedStatus: 200,
+    });
+    expect(ok).toEqual({});
+
+    const bad = validateServiceForm({
+      name: '',
+      url: 'ftp://example.com',
+      intervalSec: 10,
+      timeoutMs: 10000,
+      expectedStatus: 99,
+    });
+    expect(bad.name).toBeTruthy();
+    expect(bad.url).toBe(INVALID_URL_MESSAGE);
+    expect(bad.timeoutMs).toMatch(/10000 ms/);
+    expect(bad.expectedStatus).toBeTruthy();
+  });
+});

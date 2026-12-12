@@ -1,0 +1,79 @@
+.wrapper {
+  width: 100%;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.axisLabel {
+  fill: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.deployLabel {
+  fill: var(--accent);
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  font-size: var(--text-secondary-size);
+  line-height: var(--text-secondary-line);
+  color: var(--text-secondary);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatchLine {
+  width: 14px;
+  height: 2px;
+  background-color: var(--text);
+}
+
+.swatchFail {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--down);
+}
+
+.swatchDeploy {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background-color: var(--accent);
+}
+
+.dataDetails {
+  margin-top: var(--space-2);
+  font-size: var(--text-secondary-size);
+  color: var(--text-secondary);
+}
+
+.dataSummary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: var(--space-1) 0;
+}
+
+.dataList {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-3);
+  max-height: 220px;
+  overflow-y: auto;
+  display: grid;
+  gap: var(--space-1);
+}

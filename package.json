@@ -14,7 +14,7 @@
     "dev:demo": "npm --workspace=demo-target run dev",
     "demo:bad-deploy": "node demo-target/src/simulateBadDeploy.js",
     "build": "npm --workspace=client run build",
-    "test": "npm --workspace=server test",
+    "test": "npm --workspace=server test && npm --workspace=client test",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
