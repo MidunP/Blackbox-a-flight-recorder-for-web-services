@@ -35,3 +35,15 @@
 - **Choice**: Select up to `10 - inFlight.size` due services ordered by `nextCheckAt` and claim each with `findOneAndUpdate({ _id, nextCheckAt: { $lte: now } }, { $set: { nextCheckAt: nextRun } })`, discarding results if the service no longer exists when the check finishes.
 - **Alternative**: Locking services in memory or querying and updating in two separate steps.
 - **Reason**: Database-level atomic compare-and-set prevents duplicate checks for a due service and ensures deleting a service mid-check leaves no orphaned checks.
+
+## Database-backed streaks and partial unique index for incidents
+
+- **Choice**: Persist `failStreak`, `successStreak`, `failureStart`, and `failureFirstError` on the `Service` document, enforce one open incident per service via a MongoDB partial unique index (`{ serviceId: 1 }` where `status: 'open'`), and emit `ensure_open` whenever a check lands in `down`.
+- **Alternative**: Tracking streaks in process memory or opening incidents only on the exact `failing -> down` edge.
+- **Reason**: Storing streaks in MongoDB lets the scheduler resume mid-outage after restarts without losing `startedAt` or `firstError`. Emitting `ensure_open` for every check in `down` makes incident creation repeatable after a crash between updating `Service` and inserting `Incident`, while the partial unique index stops duplicate open incidents at the database level.
+
+## Server-Sent Events (SSE) with per-app event bus
+
+- **Choice**: Use a lightweight per-instance `createEventBus()` broadcasting over `GET /api/events` (`text/event-stream`) with `: ping` heartbeats and clean connection teardown on shutdown.
+- **Alternative**: WebSockets (`ws`) or polling only.
+- **Reason**: Updates flow strictly server-to-client, SSE works over standard HTTP with native browser `EventSource` reconnection, and injecting `eventBus` per app avoids shared module-level state across test suites.

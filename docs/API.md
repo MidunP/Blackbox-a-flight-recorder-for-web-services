@@ -57,3 +57,19 @@ Deletes a service and its recorded checks.
 ### `GET /api/services/:id/checks?from&to`
 
 Returns check results for the service within `[from, to]` (defaults to the trailing 24 hours), sorted ascending by `at`.
+
+## Incidents
+
+### `GET /api/incidents`
+
+Lists incidents ordered with `open` incidents first and newest `startedAt` first. Supports optional `?status=open|resolved`, `?serviceId=<id>`, and `?limit=1..100`.
+
+### `GET /api/incidents/:id`
+
+Returns a single incident (`400 INVALID_ID` on malformed ID, `404 INCIDENT_NOT_FOUND` if missing) with its service summary (`null` if deleted).
+
+## Events
+
+### `GET /api/events`
+
+Server-Sent Events (`text/event-stream`) stream emitting `connected`, `service.created`, `service.updated`, `service.deleted`, `check.recorded`, `incident.opened`, and `incident.resolved`, plus `: ping` heartbeats.

@@ -37,3 +37,19 @@ Work completed:
   - Caught and fixed a shutdown race in `scheduler.js` where `stopped` discarded already-completed in-flight checks before `recordCheckResult`.
   - `npm test`: 5 test files, 25 tests passing (`urlGuard.test.js`, `env.test.js`, `health.test.js`, `services.test.js`, `scheduler.test.js`).
   - Live end-to-end smoke test against local `mongod` + `server` + `demo-target` verified 200 healthy (`4ms`), scheduled 250ms timeout (`ok: false, status: null, errorType: 'timeout', 305ms`), and healed recovery (`200`, `4ms`).
+
+## 2026-12-12 — Phase 2: Incidents
+
+Prompt:
+
+> statrt next phase once phase 1 is over end to end
+
+Work completed:
+
+- Wrote `server/tests/incidentState.test.js` first (confirmed TDD red fail before creating `domain/incidentState.js`), then implemented pure `evaluateCheckTransition` and `formatCheckError` in `server/src/domain/incidentState.js`.
+- Added `Incident` model (`{ serviceId: 1 }` partial unique index on `status: 'open'`, `{ startedAt: -1 }`), `failureFirstError` on `Service`, and awaited model index initialization inside `connectDatabase`.
+- Added `incidentsService.js`, `incidentsController.js`, `incidentsRoutes.js` (`GET /api/incidents`, `GET /api/incidents/:id`), `eventBus.js`, and `eventsRoutes.js` (`GET /api/events` SSE).
+- Wired `recordCheckResult` in `scheduler.js` to execute pure state transitions, open/resolve incidents idempotently, and broadcast `check.recorded`, `service.updated`, `incident.opened`, and `incident.resolved` over SSE.
+- Verification:
+  - `npm test`: 7 test files, 37 tests passing (including TDD unit tests, demo-target 3-fail/2-heal lifecycle, partial unique index race test, crash-before-incident + scheduler restart recovery, and live SSE stream frame assertions).
+  - Live end-to-end smoke run (`demo-target` + `server` + local `mongod` + `/api/events`): breaking target opened 1 incident (`HTTP 500`), healing resolved it, and SSE delivered the exact event sequence.
