@@ -1,125 +1,137 @@
 .header {
-  border-bottom: 1px solid var(--separator);
-  background-color: var(--surface);
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: 0 var(--page-gutter);
 }
 
 .inner {
-  max-width: var(--content-width);
-  margin: 0 auto;
-  padding: 12px var(--space-3);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-}
-
-.left {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
+  padding: 16px 0 14px;
+  border-bottom: 1px solid var(--separator-strong);
 }
 
 .brandLink {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: var(--text-section-size);
-  line-height: var(--text-section-line);
+  font-size: var(--text-18);
+  line-height: var(--line-18);
   font-weight: 600;
   text-decoration: none;
-  letter-spacing: -0.01em;
-}
-
-.logoBox {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background-color: var(--surface-subtle);
-  border: 1px solid var(--separator);
+  letter-spacing: -0.015em;
   color: var(--text);
   flex-shrink: 0;
 }
 
-.liveBadge {
+.logoMark {
+  color: var(--recorder);
+  flex-shrink: 0;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.liveStatus {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--separator);
-  background-color: var(--surface-subtle);
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--text-13);
+  line-height: var(--line-13);
+  font-weight: 500;
   white-space: nowrap;
 }
 
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background-color: var(--ok);
+.liveWord {
+  color: var(--text-secondary);
 }
 
-.dotWarn {
-  background-color: var(--warn);
+.statusOk {
+  color: var(--ok);
 }
 
-.actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+.statusWarn {
+  color: var(--warn);
 }
 
-.themeButton {
+.statusMuted {
+  color: var(--text-secondary);
+}
+
+.navLink {
+  font-size: var(--text-13);
+  line-height: var(--line-13);
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.navLink:hover,
+.navLinkActive {
+  color: var(--text);
+}
+
+.controlButton {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--separator);
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--separator-strong);
   border-radius: var(--radius-control);
-  background-color: var(--surface);
-  color: var(--text-secondary);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-13);
+  line-height: var(--line-13);
+  font-weight: 500;
   cursor: pointer;
-  transition:
-    background-color var(--duration-interaction) var(--ease-out),
-    color var(--duration-interaction) var(--ease-out);
+  white-space: nowrap;
 }
 
-.themeButton:hover {
+.controlButton:hover {
   background-color: var(--surface-hover);
-  color: var(--text);
 }
 
 .primaryAction {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 14px;
+  padding: 7px 14px;
   border: none;
   border-radius: var(--radius-control);
-  background-color: var(--accent);
-  color: var(--accent-text);
+  background-color: var(--text);
+  color: var(--bg);
   font: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-13);
+  line-height: var(--line-13);
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: opacity var(--duration-interaction) var(--ease-out);
 }
 
 .primaryAction:hover {
-  opacity: 0.9;
+  opacity: 0.88;
 }
 
 @media (max-width: 480px) {
-  .liveBadge {
+  .controls {
+    gap: var(--space-2);
+  }
+
+  .controlWord {
     display: none;
+  }
+
+  .controlButton {
+    padding: 6px 8px;
   }
 }

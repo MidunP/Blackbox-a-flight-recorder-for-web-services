@@ -135,3 +135,7 @@ Development prompts, verification steps, and fixes discovered while testing are 
 
 - Extract the scheduler into a dedicated worker process with lease-based locking and move `eventBus.js` onto Redis pub/sub so the API can run more than one instance.
 - Add automated browser end-to-end tests into `npm test` instead of running headless CDP checks ad hoc per phase.
+
+## Author and contact
+
+Built by **MidunP** — [midbxy70@gmail.com](mailto:midbxy70@gmail.com) · [GitHub repository](https://github.com/MidunP/Blackbox-a-flight-recorder-for-web-services).

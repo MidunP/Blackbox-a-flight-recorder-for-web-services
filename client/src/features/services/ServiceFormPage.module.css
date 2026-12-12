@@ -1,7 +1,7 @@
 .page {
-  max-width: 712px;
+  max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-4) var(--space-3) var(--space-6);
+  padding: var(--space-4) var(--page-gutter) var(--space-6);
 }
 
 .backLink {
@@ -32,9 +32,9 @@
 }
 
 .panel {
+  max-width: 680px;
   background-color: var(--surface);
   border: 1px solid var(--separator);
-  border-radius: var(--radius-group);
-  box-shadow: var(--shadow-surface);
+  border-radius: var(--radius-panel);
   overflow: hidden;
 }
