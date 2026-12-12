@@ -36,7 +36,9 @@ Write routes (`POST`, `PATCH`, `DELETE`) require header `x-admin-key` matching `
 
 ### `GET /api/services`
 
-Lists all monitored services sorted with `down` and `failing` services first, then alphabetically, including up to the trailing 20 `recentChecks` per service for overview sparklines.
+Lists all monitored services sorted with `down` and `failing` services first, then alphabetically, including up to the trailing 20 `recentChecks` per service.
+
+With `?view=overview`, the dashboard receives the last 30 minutes of history in a single response. Each service includes up to 360 recent checks in `recentChecks` and 200 deployments in `recentDeploys`, each in chronological order.
 
 ### `POST /api/services` (admin)
 
@@ -47,6 +49,8 @@ Creates a monitored service after validating input (`10 <= intervalSec <= 3600`,
 Returns a single monitored service (`400 INVALID_ID` on malformed ID, `404 SERVICE_NOT_FOUND` if missing).
 
 ### `PATCH /api/services/:id` (admin)
+
+An overlapping configuration change can return `409 SERVICE_CHANGED`. Reload the service and review the latest values before retrying. Changes to URL, expected status, timeout or interval schedule a fresh check.
 
 Partially updates service fields while preserving `timeoutMs < intervalSec * 1000` against existing stored values and re-validating any updated URL.
 
