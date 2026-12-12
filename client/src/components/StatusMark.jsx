@@ -9,18 +9,18 @@ const STATE_CONFIG = {
 
 /**
  * Renders status with distinct SVG geometry, text label, and semantic color.
- * @param {{ state: 'healthy' | 'failing' | 'down' | 'unknown', compact?: boolean }} props
+ * @param {{ state: 'healthy' | 'failing' | 'down' | 'unknown', compact?: boolean, pill?: boolean }} props
  */
-export function StatusMark({ state, compact = false }) {
+export function StatusMark({ state, compact = false, pill = false }) {
   const cfg = STATE_CONFIG[state] ?? STATE_CONFIG.unknown;
   const label = compact && state === 'unknown' ? 'Waiting' : cfg.label;
 
   return (
-    <span className={`${styles.mark} ${cfg.className}`}>
+    <span className={`${styles.mark} ${pill ? styles.pill : ''} ${cfg.className}`}>
       <svg
         className={styles.icon}
-        width="16"
-        height="16"
+        width="15"
+        height="15"
         viewBox="0 0 16 16"
         fill="none"
         aria-hidden="true"
@@ -49,7 +49,7 @@ export function StatusMark({ state, compact = false }) {
             <circle cx="8" cy="11.6" r="0.9" fill="currentColor" />
           </>
         )}
-        {state === 'down' && <circle cx="8" cy="8" r="6.2" fill="currentColor" />}
+        {state === 'down' && <circle cx="8" cy="8" r="6" fill="currentColor" />}
         {state !== 'healthy' && state !== 'failing' && state !== 'down' && (
           <path d="M3.5 8H12.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
         )}

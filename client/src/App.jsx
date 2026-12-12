@@ -1,17 +1,22 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { AppHeader } from './components/AppHeader.jsx';
 import { IncidentPage } from './features/incidents/IncidentPage.jsx';
 import { OverviewPage } from './features/services/OverviewPage.jsx';
 import { ServiceFormPage } from './features/services/ServiceFormPage.jsx';
 import { ServicePage } from './features/services/ServicePage.jsx';
+import formPageStyles from './features/services/ServiceFormPage.module.css';
 
 function NotFoundPage() {
   return (
-    <main style={{ maxWidth: '960px', margin: '0 auto', padding: '32px 16px' }}>
-      <Link to="/" style={{ color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}>
-        ‹ All services
-      </Link>
-      <h1>Page not found</h1>
-    </main>
+    <>
+      <AppHeader />
+      <main className={formPageStyles.page}>
+        <Link to="/" className={formPageStyles.backLink}>
+          ‹ All services
+        </Link>
+        <h1 className={formPageStyles.title}>Page not found</h1>
+      </main>
+    </>
   );
 }
 

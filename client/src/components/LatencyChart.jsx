@@ -1,3 +1,4 @@
+import { useMemo, useRef, useState } from 'react';
 import { formatExactTime } from '../api/format.js';
 import styles from './LatencyChart.module.css';
 
@@ -8,8 +9,8 @@ const PLOT_W = WIDTH - PAD.left - PAD.right;
 const PLOT_H = HEIGHT - PAD.top - PAD.bottom;
 
 /**
- * Hand-written SVG latency chart with gridlines, unit-labelled axes,
- * gap markers on failed checks, deploy markers, and a screen-reader data list.
+ * Hand-written interactive SVG latency chart with gridlines, unit-labelled axes,
+ * pointer hover inspection, gap markers on failed checks, deploy markers, and screen-reader data list.
  *
  * @param {{
  *   checks: Array<{ id?: string, at: string | Date, ok: boolean, latencyMs: number, statusCode?: number | null, errorType?: string | null }>,
@@ -19,6 +20,10 @@ const PLOT_H = HEIGHT - PAD.top - PAD.bottom;
  * }} props
  */
 export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = null }) {
+  const [hoveredItem, setHoveredItem] = useState(null);
+  const [pinnedItem, setPinnedItem] = useState(null);
+  const svgRef = useRef(null);
+
   const times = checks.map((c) => new Date(c.at).getTime());
   const deployTimes = deploys.map((d) => new Date(d.deployedAt).getTime());
   const allTimes = [...times, ...deployTimes];
@@ -49,36 +54,138 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
     return PAD.top + PLOT_H - ratio * PLOT_H;
   };
 
-  const segments = [];
-  let activeSegment = [];
-  const failedPoints = [];
-  const singlePoints = [];
+  const baselineY = PAD.top + PLOT_H;
 
-  for (let i = 0; i < checks.length; i += 1) {
-    const check = checks[i];
-    const x = Number(xForMs(new Date(check.at).getTime()).toFixed(1));
-    if (check.ok) {
-      const y = Number(yForLatency(check.latencyMs).toFixed(1));
-      activeSegment.push({ x, y });
-    } else {
-      if (activeSegment.length === 1) {
-        singlePoints.push(activeSegment[0]);
-      } else if (activeSegment.length > 1) {
-        segments.push(activeSegment);
+  const { segments, failedPoints, singlePoints, plottedPoints } = useMemo(() => {
+    const segs = [];
+    let activeSegment = [];
+    const failed = [];
+    const singles = [];
+    const allPlotted = [];
+
+    for (let i = 0; i < checks.length; i += 1) {
+      const check = checks[i];
+      const atMs = new Date(check.at).getTime();
+      const x = Number(xForMs(atMs).toFixed(1));
+      if (check.ok) {
+        const y = Number(yForLatency(check.latencyMs).toFixed(1));
+        activeSegment.push({ x, y });
+        allPlotted.push({ idx: i, x, y, atMs, check });
+      } else {
+        if (activeSegment.length === 1) {
+          singles.push(activeSegment[0]);
+        } else if (activeSegment.length > 1) {
+          segs.push(activeSegment);
+        }
+        activeSegment = [];
+        failed.push({
+          x,
+          y: baselineY,
+          label: check.errorType ?? `HTTP ${check.statusCode ?? '?'}`,
+        });
+        allPlotted.push({ idx: i, x, y: baselineY, atMs, check });
       }
-      activeSegment = [];
-      failedPoints.push({
-        x,
-        y: PAD.top + PLOT_H,
-        label: check.errorType ?? `HTTP ${check.statusCode ?? '?'}`,
-      });
     }
+    if (activeSegment.length === 1) {
+      singles.push(activeSegment[0]);
+    } else if (activeSegment.length > 1) {
+      segs.push(activeSegment);
+    }
+
+    return {
+      segments: segs,
+      failedPoints: failed,
+      singlePoints: singles,
+      plottedPoints: allPlotted,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checks, minMs, timeSpan, maxY]);
+
+  const deployMarkers = deploys.map((deploy, idx) => ({
+    idx,
+    x: Number(xForMs(new Date(deploy.deployedAt).getTime()).toFixed(1)),
+    deploy,
+  }));
+
+  function handlePointerMove(event) {
+    if (!svgRef.current || (plottedPoints.length === 0 && deployMarkers.length === 0)) return;
+    const rect = svgRef.current.getBoundingClientRect();
+    const relX = ((event.clientX - rect.left) / rect.width) * WIDTH;
+    if (relX < PAD.left - 8 || relX > PAD.left + PLOT_W + 8) {
+      setHoveredItem(null);
+      return;
+    }
+
+    let nearestDeploy = null;
+    let bestDeployDist = Infinity;
+    for (const marker of deployMarkers) {
+      const dist = Math.abs(marker.x - relX);
+      if (dist < bestDeployDist) {
+        bestDeployDist = dist;
+        nearestDeploy = marker.idx;
+      }
+    }
+    if (nearestDeploy !== null && bestDeployDist <= 10) {
+      setHoveredItem({ type: 'deploy', idx: nearestDeploy });
+      return;
+    }
+
+    let nearest = null;
+    let bestDist = Infinity;
+    for (const pt of plottedPoints) {
+      const dist = Math.abs(pt.x - relX);
+      if (dist < bestDist) {
+        bestDist = dist;
+        nearest = pt.idx;
+      }
+    }
+    setHoveredItem(nearest !== null ? { type: 'check', idx: nearest } : null);
   }
-  if (activeSegment.length === 1) {
-    singlePoints.push(activeSegment[0]);
-  } else if (activeSegment.length > 1) {
-    segments.push(activeSegment);
+
+  function handleChartClick() {
+    if (!hoveredItem) {
+      setPinnedItem(null);
+      return;
+    }
+    setPinnedItem((prev) =>
+      prev && prev.type === hoveredItem.type && prev.idx === hoveredItem.idx ? null : hoveredItem,
+    );
   }
+
+  function handleChartKeyDown(event) {
+    if (event.key === 'Escape') {
+      setPinnedItem(null);
+      setHoveredItem(null);
+      return;
+    }
+    if (plottedPoints.length === 0) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const active =
+      pinnedItem?.type === 'check'
+        ? pinnedItem.idx
+        : hoveredItem?.type === 'check'
+          ? hoveredItem.idx
+          : null;
+    const step = event.key === 'ArrowRight' ? 1 : -1;
+    const nextIdx =
+      active === null
+        ? event.key === 'ArrowRight'
+          ? 0
+          : plottedPoints.length - 1
+        : Math.min(plottedPoints.length - 1, Math.max(0, active + step));
+    setPinnedItem({ type: 'check', idx: nextIdx });
+  }
+
+  const activeItem = pinnedItem ?? hoveredItem;
+  const activePoint =
+    activeItem?.type === 'check'
+      ? (plottedPoints.find((p) => p.idx === activeItem.idx) ?? null)
+      : null;
+  const activeDeploy =
+    activeItem?.type === 'deploy'
+      ? (deployMarkers.find((d) => d.idx === activeItem.idx) ?? null)
+      : null;
 
   const gridTicks = [
     { value: 0, y: yForLatency(0) },
@@ -98,11 +205,68 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
 
   return (
     <div className={styles.wrapper}>
+      <div className={`${styles.inspectorBar} tabular`} aria-live="polite">
+        {activeDeploy ? (
+          <>
+            <span className={styles.inspectorPrimary}>
+              Deploy at {formatExactTime(activeDeploy.deploy.deployedAt)}
+            </span>
+            <span className={styles.inspectorRight}>
+              <span className={styles.inspectorDeploy}>
+                {activeDeploy.deploy.commitSha.slice(0, 7)} · {activeDeploy.deploy.message} (
+                {activeDeploy.deploy.author})
+              </span>
+              {pinnedItem && (
+                <button
+                  type="button"
+                  className={styles.clearPin}
+                  onClick={() => setPinnedItem(null)}
+                >
+                  Clear
+                </button>
+              )}
+            </span>
+          </>
+        ) : activePoint ? (
+          <>
+            <span className={styles.inspectorPrimary}>{formatExactTime(activePoint.check.at)}</span>
+            <span className={styles.inspectorRight}>
+              <span className={activePoint.check.ok ? styles.inspectorOk : styles.inspectorFail}>
+                {activePoint.check.ok
+                  ? `HTTP ${activePoint.check.statusCode ?? 200} · ${activePoint.check.latencyMs} ms`
+                  : `Failed · ${activePoint.check.errorType ?? `HTTP ${activePoint.check.statusCode ?? '?'}`}`}
+              </span>
+              {pinnedItem && (
+                <button
+                  type="button"
+                  className={styles.clearPin}
+                  onClick={() => setPinnedItem(null)}
+                >
+                  Clear
+                </button>
+              )}
+            </span>
+          </>
+        ) : (
+          <span>
+            {checks.length > 0
+              ? 'Hover or click chart to inspect individual checks and deploys'
+              : 'Waiting for checks in this range'}
+          </span>
+        )}
+      </div>
+
       <svg
+        ref={svgRef}
         className={styles.svg}
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label={`Latency chart showing ${checks.length} checks and ${deploys.length} deploys`}
+        tabIndex={0}
+        aria-label={`Latency chart showing ${checks.length} checks and ${deploys.length} deploys. Press Left or Right arrows to inspect checks.`}
+        onMouseMove={handlePointerMove}
+        onMouseLeave={() => setHoveredItem(null)}
+        onClick={handleChartClick}
+        onKeyDown={handleChartKeyDown}
       >
         {gridTicks.map((tick) => (
           <g key={tick.value}>
@@ -143,7 +307,7 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
                 x1={x}
                 y1={PAD.top}
                 x2={x}
-                y2={PAD.top + PLOT_H}
+                y2={baselineY}
                 stroke="var(--accent)"
                 strokeWidth="1.4"
                 strokeDasharray="4 3"
@@ -161,21 +325,24 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
 
         {segments.map((seg, idx) => {
           const d = seg.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x} ${pt.y}`).join(' ');
+          const areaD = `${d} L${seg[seg.length - 1].x} ${baselineY} L${seg[0].x} ${baselineY} Z`;
           return (
-            <path
-              key={idx}
-              d={d}
-              fill="none"
-              stroke="var(--text)"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+            <g key={idx}>
+              <path d={areaD} fill="var(--accent)" fillOpacity="0.07" />
+              <path
+                d={d}
+                fill="none"
+                stroke="var(--accent)"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </g>
           );
         })}
 
         {singlePoints.map((pt, idx) => (
-          <circle key={idx} cx={pt.x} cy={pt.y} r="3" fill="var(--text)" />
+          <circle key={idx} cx={pt.x} cy={pt.y} r="3" fill="var(--accent)" />
         ))}
 
         {failedPoints.map((pt, idx) => (
@@ -193,14 +360,54 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
           </g>
         ))}
 
+        {activePoint && (
+          <g>
+            <line
+              x1={activePoint.x}
+              y1={PAD.top}
+              x2={activePoint.x}
+              y2={baselineY}
+              stroke="var(--separator-strong)"
+              strokeWidth="1"
+            />
+            <circle
+              cx={activePoint.x}
+              cy={activePoint.y}
+              r="5"
+              fill={activePoint.check.ok ? 'var(--accent)' : 'var(--down)'}
+              stroke="var(--surface)"
+              strokeWidth="2"
+            />
+          </g>
+        )}
+
+        {activeDeploy && (
+          <g>
+            <line
+              x1={activeDeploy.x}
+              y1={PAD.top}
+              x2={activeDeploy.x}
+              y2={baselineY}
+              stroke="var(--accent)"
+              strokeWidth="2"
+            />
+            <polygon
+              points={`${activeDeploy.x},${PAD.top - 6} ${activeDeploy.x + 6},${PAD.top} ${activeDeploy.x},${PAD.top + 6} ${activeDeploy.x - 6},${PAD.top}`}
+              fill="var(--accent)"
+              stroke="var(--surface)"
+              strokeWidth="1.5"
+            />
+          </g>
+        )}
+
         {highlightTimeMs !== null && (
           <line
             x1={xForMs(highlightTimeMs)}
             y1={PAD.top}
             x2={xForMs(highlightTimeMs)}
-            y2={PAD.top + PLOT_H}
+            y2={baselineY}
             stroke="var(--text)"
-            strokeWidth="1.5"
+            strokeWidth="1.6"
           />
         )}
       </svg>

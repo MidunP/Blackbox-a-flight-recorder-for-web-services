@@ -2,6 +2,7 @@
   background-color: var(--surface);
   border: 1px solid var(--separator);
   border-radius: var(--radius-group);
+  box-shadow: var(--shadow-surface);
   padding: var(--space-3);
   display: grid;
   gap: var(--space-3);
@@ -41,6 +42,33 @@
   opacity: 0.9;
 }
 
+.stepGroup {
+  display: inline-flex;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.stepButton {
+  padding: 7px 11px;
+  border: none;
+  border-right: 1px solid var(--separator);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duration-interaction) var(--ease-out);
+}
+
+.stepButton:last-child {
+  border-right: none;
+}
+
+.stepButton:hover {
+  background-color: var(--surface-hover);
+}
+
 .speedGroup {
   display: inline-flex;
   border: 1px solid var(--separator);
@@ -49,7 +77,7 @@
 }
 
 .speedButton {
-  padding: 6px 10px;
+  padding: 7px 10px;
   border: none;
   border-right: 1px solid var(--separator);
   background: transparent;
@@ -69,16 +97,40 @@
   color: var(--text);
 }
 
-.stateSummary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  font-size: var(--text-secondary-size);
+.readoutStrip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--separator);
+  background-color: var(--surface-subtle);
 }
 
-.clockTime {
+.readoutCell {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.readoutLabel {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.readoutValue {
+  font-size: var(--text-secondary-size);
+  line-height: var(--text-secondary-line);
   font-weight: 600;
-  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monoValue {
+  font-family: var(--font-mono);
+  color: var(--accent);
 }
 
 .scrubberBlock {
@@ -164,7 +216,7 @@
   grid-template-columns: 76px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  padding: 10px var(--space-3);
   border: none;
   border-left: 3px solid transparent;
   background: transparent;
@@ -213,4 +265,10 @@
 
 .eventDeploy {
   color: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .readoutStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

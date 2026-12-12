@@ -10,6 +10,8 @@ import { fetchIncidents } from '../../api/incidents.js';
 import { fetchServices } from '../../api/services.js';
 import { useDelayedLoading } from '../../api/useDelayedLoading.js';
 import { useLiveEvents } from '../../api/useLiveEvents.js';
+import { AppHeader } from '../../components/AppHeader.jsx';
+import headerStyles from '../../components/AppHeader.module.css';
 import { LiveBanner } from '../../components/LiveBanner.jsx';
 import { ListSkeleton } from '../../components/Skeleton.jsx';
 import { Sparkline } from '../../components/Sparkline.jsx';
@@ -29,10 +31,20 @@ function sortServiceIds(services) {
     .map((svc) => svc.id);
 }
 
+function compactTarget(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    return `${parsed.host}${parsed.pathname === '/' ? '' : parsed.pathname}`;
+  } catch {
+    return rawUrl;
+  }
+}
+
 export function OverviewPage() {
   const [services, setServices] = useState([]);
   const [displayOrder, setDisplayOrder] = useState([]);
   const [incidents, setIncidents] = useState([]);
+  const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [announcement, setAnnouncement] = useState('');
@@ -206,127 +218,221 @@ export function OverviewPage() {
     return ordered;
   }, [services, displayOrder]);
 
+  const issueCount = useMemo(
+    () => orderedServices.filter((s) => s.state === 'down' || s.state === 'failing').length,
+    [orderedServices],
+  );
+  const healthyCount = useMemo(
+    () => orderedServices.filter((s) => s.state === 'healthy').length,
+    [orderedServices],
+  );
+
+  const visibleServices = useMemo(() => {
+    if (filter === 'issues') {
+      return orderedServices.filter((s) => s.state === 'down' || s.state === 'failing');
+    }
+    if (filter === 'healthy') {
+      return orderedServices.filter((s) => s.state === 'healthy');
+    }
+    return orderedServices;
+  }, [orderedServices, filter]);
+
   const summary = buildSummary(orderedServices, nowMs);
+  const activeOpenIncident = incidents.find((inc) => inc.status === 'open') ?? null;
   const showTopAddButton = !loading && !error && orderedServices.length > 0;
 
+  const summaryAccentClass = orderedServices.some((s) => s.state === 'down')
+    ? styles.summaryDown
+    : orderedServices.some((s) => s.state === 'failing')
+      ? styles.summaryWarn
+      : orderedServices.some((s) => s.state === 'healthy')
+        ? styles.summaryOk
+        : styles.summaryNeutral;
+
   return (
-    <main className={styles.page}>
-      <header className={styles.topbar}>
-        <Link to="/" className={styles.brand}>
-          Blackbox
-        </Link>
-        {showTopAddButton && (
-          <Link to="/services/new" className={styles.primaryAction}>
-            Add service
-          </Link>
-        )}
-      </header>
+    <>
+      <AppHeader
+        connectionState={connectionState}
+        action={
+          showTopAddButton ? (
+            <Link to="/services/new" className={headerStyles.primaryAction}>
+              Add service
+            </Link>
+          ) : null
+        }
+      />
 
-      <LiveBanner connectionState={connectionState} />
+      <main className={styles.page}>
+        <LiveBanner connectionState={connectionState} />
 
-      <div className="sr-only" aria-live="polite">
-        {announcement}
-      </div>
+        <div className="sr-only" aria-live="polite">
+          {announcement}
+        </div>
 
-      {showSkeleton && <ListSkeleton rows={3} />}
+        {showSkeleton && <ListSkeleton rows={3} />}
 
-      {!loading && error && (
-        <section className={styles.errorState} role="alert">
-          <p className={styles.stateMessage}>
-            Couldn&apos;t load services. Check that the server is running.
-          </p>
-          <button type="button" className={styles.primaryAction} onClick={() => void loadAll()}>
-            Try again
-          </button>
-        </section>
-      )}
-
-      {!loading && !error && orderedServices.length === 0 && (
-        <section className={styles.emptyState}>
-          <p className={styles.stateMessage}>No services yet. Add a URL to start recording.</p>
-          <Link to="/services/new" className={styles.primaryAction}>
-            Add service
-          </Link>
-        </section>
-      )}
-
-      {!loading && !error && orderedServices.length > 0 && (
-        <>
-          {summary && (
-            <section className={styles.summaryBlock}>
-              <h1 className={styles.summaryTitle}>{summary.title}</h1>
-              {summary.subtitle && <p className={styles.summarySubtitle}>{summary.subtitle}</p>}
-            </section>
-          )}
-
-          <section
-            aria-label="Monitored services"
-            className={styles.surfaceGroup}
-            onMouseEnter={() => {
-              pointerInsideRef.current = true;
-            }}
-            onMouseLeave={() => {
-              pointerInsideRef.current = false;
-              setDisplayOrder(sortServiceIds(servicesRef.current));
-            }}
-          >
-            {orderedServices.map((service) => (
-              <Link key={service.id} to={`/services/${service.id}`} className={styles.serviceRow}>
-                <span className={styles.statusCell}>
-                  <StatusMark state={service.state} compact />
-                </span>
-                <span className={styles.serviceIdentity}>
-                  <span className={styles.serviceName} title={`${service.name} (${service.url})`}>
-                    {service.name}
-                  </span>
-                </span>
-                <span className={styles.sparkCell}>
-                  <Sparkline checks={service.recentChecks} />
-                </span>
-                <span className={`${styles.serviceMetric} tabular`}>
-                  {formatServiceMetric(service)}
-                </span>
-                <span className={`${styles.serviceChecked} tabular`}>
-                  {formatRelativeCheck(service.lastCheckedAt, nowMs)}
-                </span>
-              </Link>
-            ))}
+        {!loading && error && (
+          <section className={styles.errorState} role="alert">
+            <p className={styles.stateMessage}>
+              Couldn&apos;t load services. Check that the server is running.
+            </p>
+            <button type="button" className={styles.primaryAction} onClick={() => void loadAll()}>
+              Try again
+            </button>
           </section>
+        )}
 
-          <section aria-labelledby="recent-incidents-heading">
-            <h2 id="recent-incidents-heading" className={styles.sectionHeading}>
-              Recent incidents
-            </h2>
-            <div className={styles.surfaceGroup}>
-              {incidents.length === 0 ? (
-                <p className={styles.noIncidents}>No incidents recorded yet.</p>
+        {!loading && !error && orderedServices.length === 0 && (
+          <section className={styles.emptyState}>
+            <p className={styles.stateMessage}>No services yet. Add a URL to start recording.</p>
+            <Link to="/services/new" className={styles.primaryAction}>
+              Add service
+            </Link>
+          </section>
+        )}
+
+        {!loading && !error && orderedServices.length > 0 && (
+          <>
+            {summary && (
+              <section className={`${styles.summaryCard} ${summaryAccentClass}`}>
+                <div className={styles.summaryCopy}>
+                  <h1 className={styles.summaryTitle}>{summary.title}</h1>
+                  {summary.subtitle && <p className={styles.summarySubtitle}>{summary.subtitle}</p>}
+                </div>
+                {activeOpenIncident && (
+                  <Link to={`/incidents/${activeOpenIncident.id}`} className={styles.incidentJump}>
+                    Inspect active incident ›
+                  </Link>
+                )}
+              </section>
+            )}
+
+            <div className={styles.sectionTop}>
+              <h2 className={styles.sectionHeading}>Services</h2>
+              {orderedServices.length > 1 && (
+                <div className={styles.filterGroup} role="group" aria-label="Filter services">
+                  <button
+                    type="button"
+                    className={`${styles.filterButton} ${filter === 'all' ? styles.filterActive : ''}`}
+                    aria-pressed={filter === 'all'}
+                    onClick={() => setFilter('all')}
+                  >
+                    All ({orderedServices.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.filterButton} ${filter === 'issues' ? styles.filterActive : ''}`}
+                    aria-pressed={filter === 'issues'}
+                    onClick={() => setFilter('issues')}
+                  >
+                    Issues ({issueCount})
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.filterButton} ${filter === 'healthy' ? styles.filterActive : ''}`}
+                    aria-pressed={filter === 'healthy'}
+                    onClick={() => setFilter('healthy')}
+                  >
+                    Healthy ({healthyCount})
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <section
+              aria-label="Monitored services"
+              className={styles.surfaceGroup}
+              onMouseEnter={() => {
+                pointerInsideRef.current = true;
+              }}
+              onMouseLeave={() => {
+                pointerInsideRef.current = false;
+                setDisplayOrder(sortServiceIds(servicesRef.current));
+              }}
+            >
+              {visibleServices.length === 0 ? (
+                <p className={styles.noIncidents}>No services match this filter.</p>
               ) : (
-                incidents.map((inc) => (
-                  <Link key={inc.id} to={`/incidents/${inc.id}`} className={styles.incidentRow}>
-                    <span className={`${styles.incidentTime} tabular`}>
-                      {formatIncidentListDate(inc.startedAt, nowMs)}
+                visibleServices.map((service) => (
+                  <Link
+                    key={service.id}
+                    to={`/services/${service.id}`}
+                    className={styles.serviceRow}
+                  >
+                    <span className={styles.statusCell}>
+                      <StatusMark state={service.state} compact pill />
                     </span>
-                    <span className={styles.incidentService} title={inc.serviceName ?? ''}>
-                      {inc.serviceName ?? 'Deleted service'}
+                    <span className={styles.serviceIdentity}>
+                      <span
+                        className={styles.serviceName}
+                        title={`${service.name} (${service.url})`}
+                      >
+                        {service.name}
+                      </span>
+                      <span className={`${styles.serviceTarget} tabular`} title={service.url}>
+                        {compactTarget(service.url)} · every {service.intervalSec}s
+                      </span>
+                    </span>
+                    <span className={styles.sparkCell}>
+                      <Sparkline checks={service.recentChecks} state={service.state} />
                     </span>
                     <span
-                      className={`${
-                        inc.status === 'open'
-                          ? styles.incidentStatusOpen
-                          : styles.incidentStatusResolved
-                      } tabular`}
+                      className={`${styles.serviceMetric} ${service.lastErrorType ? styles.metricDown : ''} tabular`}
                     >
-                      {inc.status === 'open'
-                        ? 'ongoing'
-                        : `resolved · ${formatDuration(inc.startedAt, inc.resolvedAt)}`}
+                      {formatServiceMetric(service)}
+                    </span>
+                    <span className={`${styles.serviceChecked} tabular`}>
+                      {formatRelativeCheck(service.lastCheckedAt, nowMs)}
+                    </span>
+                    <span className={styles.chevron} aria-hidden="true">
+                      ›
                     </span>
                   </Link>
                 ))
               )}
-            </div>
-          </section>
-        </>
-      )}
-    </main>
+            </section>
+
+            <section aria-labelledby="recent-incidents-heading">
+              <div className={styles.sectionTop}>
+                <h2 id="recent-incidents-heading" className={styles.sectionHeading}>
+                  Recent incidents
+                </h2>
+              </div>
+              <div className={styles.surfaceGroup}>
+                {incidents.length === 0 ? (
+                  <p className={styles.noIncidents}>No incidents recorded yet.</p>
+                ) : (
+                  incidents.map((inc) => (
+                    <Link key={inc.id} to={`/incidents/${inc.id}`} className={styles.incidentRow}>
+                      <span className={`${styles.incidentTime} tabular`}>
+                        {formatIncidentListDate(inc.startedAt, nowMs)}
+                      </span>
+                      <span className={styles.incidentService} title={inc.serviceName ?? ''}>
+                        {inc.serviceName ?? 'Deleted service'}
+                      </span>
+                      <span className={styles.incidentError}>{inc.firstError}</span>
+                      <span
+                        className={`${
+                          inc.status === 'open'
+                            ? styles.incidentStatusOpen
+                            : styles.incidentStatusResolved
+                        } tabular`}
+                      >
+                        {inc.status === 'open'
+                          ? 'ongoing'
+                          : `resolved · ${formatDuration(inc.startedAt, inc.resolvedAt)}`}
+                      </span>
+                      <span className={styles.chevron} aria-hidden="true">
+                        ›
+                      </span>
+                    </Link>
+                  ))
+                )}
+              </div>
+            </section>
+          </>
+        )}
+      </main>
+    </>
   );
 }

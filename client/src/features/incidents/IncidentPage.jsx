@@ -4,6 +4,7 @@ import { formatBeforeFailureOffset, formatDuration, formatExactTime } from '../.
 import { fetchIncident, fetchIncidentReplay } from '../../api/incidents.js';
 import { useDelayedLoading } from '../../api/useDelayedLoading.js';
 import { useLiveEvents } from '../../api/useLiveEvents.js';
+import { AppHeader } from '../../components/AppHeader.jsx';
 import { LiveBanner } from '../../components/LiveBanner.jsx';
 import { ListSkeleton } from '../../components/Skeleton.jsx';
 import { IncidentReplay } from '../replay/IncidentReplay.jsx';
@@ -85,102 +86,115 @@ export function IncidentPage() {
   const backLabel = incident?.serviceName ? `‹ ${incident.serviceName}` : '‹ All services';
 
   return (
-    <main className={styles.page}>
-      <Link to={backTarget} className={styles.backLink}>
-        {backLabel}
-      </Link>
+    <>
+      <AppHeader connectionState={connectionState} />
 
-      <LiveBanner connectionState={connectionState} />
+      <main className={styles.page}>
+        <Link to={backTarget} className={styles.backLink}>
+          {backLabel}
+        </Link>
 
-      {showSkeleton && <ListSkeleton rows={2} />}
+        <LiveBanner connectionState={connectionState} />
 
-      {!loading && error && (
-        <section className={styles.panel} style={{ padding: '16px' }} role="alert">
-          <p className={styles.errorText}>Couldn&apos;t load incident. {error}</p>
-          <button type="button" className={styles.retryButton} onClick={() => void loadIncident()}>
-            Try again
-          </button>
-        </section>
-      )}
+        {showSkeleton && <ListSkeleton rows={2} />}
 
-      {!loading && !error && incident && (
-        <>
-          <header className={styles.header}>
-            <h1 className={`${styles.summaryTitle} tabular`}>
-              {incident.status === 'open'
-                ? `Down for ${formatDuration(incident.startedAt, nowMs)}`
-                : `Was down for ${formatDuration(incident.startedAt, incident.resolvedAt)}`}
-            </h1>
-            <p className={`${styles.metaLine} tabular`}>
-              Started {formatExactTime(incident.startedAt)} · detected{' '}
-              {formatExactTime(incident.detectedAt)}
-              {incident.resolvedAt
-                ? ` · resolved ${formatExactTime(incident.resolvedAt)}`
-                : ''} · {incident.firstError}
-            </p>
-          </header>
+        {!loading && error && (
+          <section className={styles.panel} style={{ padding: '16px' }} role="alert">
+            <p className={styles.errorText}>Couldn&apos;t load incident. {error}</p>
+            <button
+              type="button"
+              className={styles.retryButton}
+              onClick={() => void loadIncident()}
+            >
+              Try again
+            </button>
+          </section>
+        )}
 
-          <section aria-labelledby="suspect-deploy-heading">
-            <div className={styles.sectionHeader}>
-              <h2 id="suspect-deploy-heading" className={styles.sectionHeading}>
-                Suspect deploy
-              </h2>
-              {incident.suspectDeploy && (
-                <span className={`${styles.offsetLabel} tabular`}>
-                  {formatBeforeFailureOffset(incident.suspectDeploy.deployedAt, incident.startedAt)}
-                </span>
-              )}
-            </div>
+        {!loading && !error && incident && (
+          <>
+            <header
+              className={`${styles.header} ${incident.status === 'resolved' ? styles.headerResolved : ''}`}
+            >
+              <h1 className={`${styles.summaryTitle} tabular`}>
+                {incident.status === 'open'
+                  ? `Down for ${formatDuration(incident.startedAt, nowMs)}`
+                  : `Was down for ${formatDuration(incident.startedAt, incident.resolvedAt)}`}
+              </h1>
+              <p className={`${styles.metaLine} tabular`}>
+                Started {formatExactTime(incident.startedAt)} · detected{' '}
+                {formatExactTime(incident.detectedAt)}
+                {incident.resolvedAt
+                  ? ` · resolved ${formatExactTime(incident.resolvedAt)}`
+                  : ''} · {incident.firstError}
+              </p>
+            </header>
 
-            <div className={styles.panel}>
-              {!incident.suspectDeploy ? (
-                <p className={styles.emptyText}>
-                  No deploys recorded in the 30 minutes before this failure.
-                </p>
-              ) : (
-                <>
-                  <div className={styles.deployRow}>
-                    <div className={styles.deployMain}>
-                      <span className={styles.sha}>
-                        {incident.suspectDeploy.commitSha.slice(0, 7)}
-                      </span>
-                      <span>&ldquo;{incident.suspectDeploy.message}&rdquo;</span>
-                    </div>
-                    <span className={`${styles.deployMeta} tabular`}>
-                      {incident.suspectDeploy.author} ·{' '}
-                      {formatExactTime(incident.suspectDeploy.deployedAt)}
-                    </span>
-                  </div>
+            <section aria-labelledby="suspect-deploy-heading">
+              <div className={styles.sectionHeader}>
+                <h2 id="suspect-deploy-heading" className={styles.sectionHeading}>
+                  Suspect deploy
+                </h2>
+                {incident.suspectDeploy && (
+                  <span className={`${styles.offsetLabel} tabular`}>
+                    {formatBeforeFailureOffset(
+                      incident.suspectDeploy.deployedAt,
+                      incident.startedAt,
+                    )}
+                  </span>
+                )}
+              </div>
 
-                  {incident.precedingDeploys?.map((dep) => (
-                    <div key={dep.id} className={styles.deployRow}>
+              <div className={styles.panel}>
+                {!incident.suspectDeploy ? (
+                  <p className={styles.emptyText}>
+                    No deploys recorded in the 30 minutes before this failure.
+                  </p>
+                ) : (
+                  <>
+                    <div className={styles.deployRow}>
                       <div className={styles.deployMain}>
-                        <span className={styles.sha}>{dep.commitSha.slice(0, 7)}</span>
-                        <span>&ldquo;{dep.message}&rdquo;</span>
+                        <span className={styles.sha}>
+                          {incident.suspectDeploy.commitSha.slice(0, 7)}
+                        </span>
+                        <span>&ldquo;{incident.suspectDeploy.message}&rdquo;</span>
                       </div>
                       <span className={`${styles.deployMeta} tabular`}>
-                        {dep.author} ·{' '}
-                        {formatBeforeFailureOffset(dep.deployedAt, incident.startedAt)}
+                        {incident.suspectDeploy.author} ·{' '}
+                        {formatExactTime(incident.suspectDeploy.deployedAt)}
                       </span>
                     </div>
-                  ))}
-                </>
-              )}
-            </div>
-          </section>
 
-          {replay && (
-            <section aria-labelledby="replay-heading">
-              <div className={styles.sectionHeader}>
-                <h2 id="replay-heading" className={styles.sectionHeading}>
-                  Replay
-                </h2>
+                    {incident.precedingDeploys?.map((dep) => (
+                      <div key={dep.id} className={styles.deployRow}>
+                        <div className={styles.deployMain}>
+                          <span className={styles.sha}>{dep.commitSha.slice(0, 7)}</span>
+                          <span>&ldquo;{dep.message}&rdquo;</span>
+                        </div>
+                        <span className={`${styles.deployMeta} tabular`}>
+                          {dep.author} ·{' '}
+                          {formatBeforeFailureOffset(dep.deployedAt, incident.startedAt)}
+                        </span>
+                      </div>
+                    ))}
+                  </>
+                )}
               </div>
-              <IncidentReplay replay={replay} />
             </section>
-          )}
-        </>
-      )}
-    </main>
+
+            {replay && (
+              <section aria-labelledby="replay-heading">
+                <div className={styles.sectionHeader}>
+                  <h2 id="replay-heading" className={styles.sectionHeading}>
+                    Replay
+                  </h2>
+                </div>
+                <IncidentReplay replay={replay} />
+              </section>
+            )}
+          </>
+        )}
+      </main>
+    </>
   );
 }

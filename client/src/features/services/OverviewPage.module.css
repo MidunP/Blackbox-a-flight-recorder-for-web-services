@@ -1,23 +1,154 @@
 .page {
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-5) var(--space-3) var(--space-6);
+  padding: var(--space-4) var(--space-3) var(--space-6);
 }
 
-.topbar {
+.summaryCard {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  padding: var(--space-4) var(--space-3);
   margin-bottom: var(--space-4);
+  background-color: var(--surface);
+  border: 1px solid var(--separator);
+  border-left-width: 4px;
+  border-radius: var(--radius-group);
+  box-shadow: var(--shadow-surface);
+  transition: border-color var(--duration-state) var(--ease-out);
 }
 
-.brand {
+.summaryOk {
+  border-left-color: var(--ok);
+}
+
+.summaryWarn {
+  border-left-color: var(--warn);
+}
+
+.summaryDown {
+  border-left-color: var(--down);
+}
+
+.summaryNeutral {
+  border-left-color: var(--separator-strong);
+}
+
+.summaryCopy {
+  min-width: 0;
+}
+
+.summaryTitle {
   margin: 0;
-  font-size: var(--text-title-size);
-  line-height: var(--text-title-line);
+  font-size: var(--text-summary-size);
+  line-height: var(--text-summary-line);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.summarySubtitle {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-section-size);
+  line-height: var(--text-section-line);
+  color: var(--text-secondary);
+}
+
+.incidentJump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--separator-strong);
+  background-color: var(--surface-subtle);
+  color: var(--down);
+  font-size: 14px;
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--duration-interaction) var(--ease-out);
+}
+
+.incidentJump:hover {
+  background-color: var(--down-bg);
+}
+
+.sectionTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.sectionHeading {
+  margin: 0;
+  font-size: var(--text-section-size);
+  line-height: var(--text-section-line);
+  font-weight: 600;
+}
+
+.filterGroup {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-control);
+  background-color: var(--surface-inset);
+}
+
+.filterButton {
+  padding: 5px 11px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--text-secondary-size);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-interaction) var(--ease-out),
+    color var(--duration-interaction) var(--ease-out),
+    border-color var(--duration-interaction) var(--ease-out);
+}
+
+.filterButton:hover:not(.filterActive) {
+  color: var(--text);
+  background-color: var(--surface-hover);
+}
+
+.filterActive {
+  background-color: var(--surface);
+  color: var(--accent);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-segment);
+}
+
+.surfaceGroup {
+  background-color: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-group);
+  box-shadow: var(--shadow-surface);
+  overflow: hidden;
+}
+
+.emptyState,
+.errorState {
+  background-color: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-group);
+  box-shadow: var(--shadow-surface);
+  padding: var(--space-4) var(--space-3);
+}
+
+.stateMessage {
+  margin: 0 0 var(--space-3);
+  color: var(--text);
 }
 
 .primaryAction {
@@ -41,51 +172,12 @@
   opacity: 0.9;
 }
 
-.summaryBlock {
-  margin-bottom: var(--space-4);
-}
-
-.summaryTitle {
-  margin: 0;
-  font-size: var(--text-summary-size);
-  line-height: var(--text-summary-line);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.summarySubtitle {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-section-size);
-  line-height: var(--text-section-line);
-  color: var(--text-secondary);
-}
-
-.surfaceGroup {
-  background-color: var(--surface);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-group);
-  overflow: hidden;
-}
-
-.emptyState,
-.errorState {
-  background-color: var(--surface);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-group);
-  padding: var(--space-4) var(--space-3);
-}
-
-.stateMessage {
-  margin: 0 0 var(--space-3);
-  color: var(--text);
-}
-
 .serviceRow {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr) 88px 96px 128px;
+  grid-template-columns: 124px minmax(0, 1fr) 96px 96px 124px 18px;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3);
+  padding: 14px var(--space-3);
   text-decoration: none;
   border-bottom: 1px solid var(--separator);
   transition: background-color var(--duration-interaction) var(--ease-out);
@@ -101,6 +193,8 @@
 
 .serviceIdentity {
   min-width: 0;
+  display: grid;
+  gap: 2px;
 }
 
 .serviceName {
@@ -111,10 +205,25 @@
   white-space: nowrap;
 }
 
+.serviceTarget {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .serviceMetric {
   text-align: right;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
+}
+
+.metricDown {
+  color: var(--down);
 }
 
 .serviceChecked {
@@ -125,19 +234,18 @@
   white-space: nowrap;
 }
 
-.sectionHeading {
-  margin: var(--space-5) 0 var(--space-2);
-  font-size: var(--text-section-size);
-  line-height: var(--text-section-line);
+.chevron {
+  color: var(--text-secondary);
+  text-align: right;
   font-weight: 600;
 }
 
 .incidentRow {
   display: grid;
-  grid-template-columns: 132px minmax(0, 1fr) auto;
+  grid-template-columns: 126px minmax(0, 1fr) auto auto 18px;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3);
+  padding: 14px var(--space-3);
   text-decoration: none;
   border-bottom: 1px solid var(--separator);
   transition: background-color var(--duration-interaction) var(--ease-out);
@@ -164,10 +272,20 @@
   white-space: nowrap;
 }
 
+.incidentError {
+  color: var(--text-secondary);
+  font-size: var(--text-secondary-size);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
 .incidentStatusOpen {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background-color: var(--down-bg);
   color: var(--down);
   font-weight: 600;
-  font-size: var(--text-secondary-size);
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -184,14 +302,19 @@
   font-size: var(--text-secondary-size);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 760px) {
+  .summaryTitle {
+    font-size: 26px;
+    line-height: 32px;
+  }
+
   .serviceRow {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) 16px;
     grid-template-areas:
-      'status metric'
-      'name checked'
-      'spark spark';
-    gap: var(--space-1) var(--space-2);
+      'status metric chev'
+      'name checked chev'
+      'spark spark spark';
+    gap: 4px var(--space-2);
   }
 
   .statusCell {
@@ -204,7 +327,7 @@
 
   .sparkCell {
     grid-area: spark;
-    margin-top: var(--space-1);
+    margin-top: 4px;
   }
 
   .serviceMetric {
@@ -217,12 +340,16 @@
     text-align: right;
   }
 
+  .chevron {
+    grid-area: chev;
+  }
+
   .incidentRow {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto 16px;
     grid-template-areas:
-      'service status'
-      'time time';
-    gap: var(--space-1) var(--space-2);
+      'service status chev'
+      'time err chev';
+    gap: 4px var(--space-2);
   }
 
   .incidentTime {
@@ -231,6 +358,11 @@
 
   .incidentService {
     grid-area: service;
+  }
+
+  .incidentError {
+    grid-area: err;
+    text-align: right;
   }
 
   .incidentStatusOpen,

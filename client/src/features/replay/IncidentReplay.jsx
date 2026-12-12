@@ -50,9 +50,15 @@ function describeEvent(ev) {
   };
 }
 
+function formatLastCheckSummary(check) {
+  if (!check) return 'None yet';
+  if (check.ok) return `${check.latencyMs} ms (HTTP ${check.statusCode ?? 200})`;
+  return check.statusCode ? `HTTP ${check.statusCode}` : (check.errorType ?? 'failed');
+}
+
 /**
- * Interactive incident flight-recorder replay with scrubber, speed playback,
- * keyboard controls (Space, Arrows, Home, End), synchronised SVG chart, and event list.
+ * Interactive incident flight-recorder replay with scrubber, step/speed controls,
+ * live frame telemetry readout, keyboard controls, synchronised SVG chart, and event list.
  *
  * @param {{ replay: {
  *   incident: Record<string, any>,
@@ -76,6 +82,7 @@ export function IncidentReplay({ replay }) {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
 
+  const eventListRef = useRef(null);
   const eventRowRefs = useRef([]);
 
   useEffect(() => {
@@ -110,9 +117,16 @@ export function IncidentReplay({ replay }) {
   );
 
   useEffect(() => {
-    if (frame.activeEventIndex >= 0) {
-      const el = eventRowRefs.current[frame.activeEventIndex];
-      el?.scrollIntoView?.({ block: 'nearest' });
+    if (frame.activeEventIndex < 0) return;
+    const container = eventListRef.current;
+    const row = eventRowRefs.current[frame.activeEventIndex];
+    if (!container || !row) return;
+    const cRect = container.getBoundingClientRect();
+    const rRect = row.getBoundingClientRect();
+    if (rRect.top < cRect.top) {
+      container.scrollTop -= cRect.top - rRect.top;
+    } else if (rRect.bottom > cRect.bottom) {
+      container.scrollTop += rRect.bottom - cRect.bottom;
     }
   }, [frame.activeEventIndex]);
 
@@ -235,6 +249,27 @@ export function IncidentReplay({ replay }) {
             <span>{playing ? 'Pause' : 'Play'}</span>
           </button>
 
+          <div className={styles.stepGroup} role="group" aria-label="Step events">
+            <button
+              type="button"
+              className={styles.stepButton}
+              aria-label="Previous event"
+              title="Previous event (Left arrow)"
+              onClick={() => stepEvent(-1)}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className={styles.stepButton}
+              aria-label="Next event"
+              title="Next event (Right arrow)"
+              onClick={() => stepEvent(1)}
+            >
+              ›
+            </button>
+          </div>
+
           <div className={styles.speedGroup} role="group" aria-label="Playback speed">
             {SPEED_OPTIONS.map((opt) => (
               <button
@@ -250,9 +285,32 @@ export function IncidentReplay({ replay }) {
           </div>
         </div>
 
-        <div className={styles.stateSummary}>
-          <span className={`${styles.clockTime} tabular`}>{formatExactTime(currentTimeMs)}</span>
-          <StatusMark state={frame.state} compact />
+        <StatusMark state={frame.state} compact pill />
+      </div>
+
+      <div className={styles.readoutStrip}>
+        <div className={styles.readoutCell}>
+          <span className={styles.readoutLabel}>Replay time</span>
+          <span className={`${styles.readoutValue} tabular`}>{formatExactTime(currentTimeMs)}</span>
+        </div>
+        <div className={styles.readoutCell}>
+          <span className={styles.readoutLabel}>Failure streak</span>
+          <span className={`${styles.readoutValue} tabular`}>{frame.failStreak} / 3</span>
+        </div>
+        <div className={styles.readoutCell}>
+          <span className={styles.readoutLabel}>Last check</span>
+          <span className={`${styles.readoutValue} tabular`}>
+            {formatLastCheckSummary(frame.lastCheck)}
+          </span>
+        </div>
+        <div className={styles.readoutCell}>
+          <span className={styles.readoutLabel}>Active deploy</span>
+          <span
+            className={`${styles.readoutValue} ${frame.latestDeploy ? styles.monoValue : ''}`}
+            title={frame.latestDeploy?.message ?? ''}
+          >
+            {frame.latestDeploy ? frame.latestDeploy.commitSha.slice(0, 7) : 'None yet'}
+          </span>
         </div>
       </div>
 
@@ -329,7 +387,7 @@ export function IncidentReplay({ replay }) {
         highlightTimeMs={currentTimeMs}
       />
 
-      <ul className={styles.eventList} aria-label="Incident timeline events">
+      <ul ref={eventListRef} className={styles.eventList} aria-label="Incident timeline events">
         {sortedEvents.length === 0 ? (
           <li className={styles.retentionNotice}>No events recorded in this replay window.</li>
         ) : (

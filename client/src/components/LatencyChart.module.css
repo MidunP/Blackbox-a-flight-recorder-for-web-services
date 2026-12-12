@@ -2,11 +2,70 @@
   width: 100%;
 }
 
+.inspectorBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background-color: var(--surface-subtle);
+  font-size: var(--text-secondary-size);
+  line-height: var(--text-secondary-line);
+  color: var(--text-secondary);
+  min-height: 30px;
+}
+
+.inspectorPrimary {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.inspectorOk {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.inspectorFail {
+  color: var(--down);
+  font-weight: 600;
+}
+
+.inspectorDeploy {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.inspectorRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.clearPin {
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--separator-strong);
+  background-color: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.clearPin:hover {
+  color: var(--text);
+}
+
 .svg {
   display: block;
   width: 100%;
   height: auto;
   overflow: visible;
+  cursor: crosshair;
 }
 
 .axisLabel {
@@ -40,7 +99,7 @@
 .swatchLine {
   width: 14px;
   height: 2px;
-  background-color: var(--text);
+  background-color: var(--accent);
 }
 
 .swatchFail {

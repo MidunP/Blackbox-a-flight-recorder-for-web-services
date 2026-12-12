@@ -1,10 +1,20 @@
 .mark {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 6px;
   font-weight: 600;
   white-space: nowrap;
-  transition: color var(--duration-state) var(--ease-out);
+  transition:
+    color var(--duration-state) var(--ease-out),
+    background-color var(--duration-state) var(--ease-out);
+}
+
+.pill {
+  padding: 4px 10px 4px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: var(--text-secondary-size);
+  line-height: var(--text-secondary-line);
 }
 
 .icon {
@@ -15,14 +25,31 @@
   color: var(--ok);
 }
 
+.pill.healthy {
+  background-color: var(--ok-bg);
+}
+
 .failing {
   color: var(--warn);
+}
+
+.pill.failing {
+  background-color: var(--warn-bg);
 }
 
 .down {
   color: var(--down);
 }
 
+.pill.down {
+  background-color: var(--down-bg);
+}
+
 .unknown {
   color: var(--text-secondary);
+}
+
+.pill.unknown {
+  background-color: var(--surface-subtle);
+  border-color: var(--separator);
 }

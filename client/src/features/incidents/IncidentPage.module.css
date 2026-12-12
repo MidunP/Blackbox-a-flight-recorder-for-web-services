@@ -1,7 +1,7 @@
 .page {
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-5) var(--space-3) var(--space-6);
+  padding: var(--space-4) var(--space-3) var(--space-6);
 }
 
 .backLink {
@@ -13,7 +13,17 @@
 }
 
 .header {
+  padding: var(--space-4) var(--space-3);
   margin-bottom: var(--space-4);
+  background-color: var(--surface);
+  border: 1px solid var(--separator);
+  border-left: 4px solid var(--down);
+  border-radius: var(--radius-group);
+  box-shadow: var(--shadow-surface);
+}
+
+.headerResolved {
+  border-left-color: var(--ok);
 }
 
 .summaryTitle {
@@ -21,7 +31,7 @@
   font-size: var(--text-summary-size);
   line-height: var(--text-summary-line);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .metaLine {
@@ -54,6 +64,7 @@
   background-color: var(--surface);
   border: 1px solid var(--separator);
   border-radius: var(--radius-group);
+  box-shadow: var(--shadow-surface);
   overflow: hidden;
 }
 
@@ -76,6 +87,9 @@
 }
 
 .sha {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background-color: var(--accent-bg);
   font-family: var(--font-mono);
   font-size: var(--text-secondary-size);
   font-weight: 600;
@@ -107,4 +121,11 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .summaryTitle {
+    font-size: 26px;
+    line-height: 32px;
+  }
 }
