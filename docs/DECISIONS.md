@@ -71,3 +71,9 @@
 - **Choice**: Return normalized `events` (`deploy`, `check`, `incident_opened`, `incident_resolved`) plus `initialState` from `GET /api/incidents/:id/replay`, and reconstruct state at any timestamp via pure `buildFrame(events, time)` with deterministic tie-breaking (`deploy < check < incident_opened < incident_resolved`).
 - **Alternative**: Precomputing replay frames on the server or storing snapshots per check.
 - **Reason**: Pure client-side reconstruction supports arbitrary forward/backward scrubbing, speed multipliers (`1×`, `10×`, `60×`), and keyboard stepping without extra network calls, while sharing exact transition logic verified against stored MongoDB records.
+
+## Fast-fail database middleware and single-binary Vitest pre-warm
+
+- **Choice**: Return `503 DATABASE_UNAVAILABLE` immediately on API data routes when Mongoose is disconnected, trigger reconnect retries on `disconnected` events, and pre-warm `mongodb-memory-server` once in Vitest `globalSetup.js` alongside `.gitattributes` LF normalization.
+- **Alternative**: Letting Mongoose buffer commands for 10 s and letting parallel Vitest workers race to download `mongod` on a fresh clone.
+- **Reason**: Observed failures during database-drop manual drills and fresh-clone testing on Windows (`10 s` hook timeout across 7 concurrent workers and `CRLF` Prettier mismatches) proved both safeguards necessary for reliable fresh-clone runs.

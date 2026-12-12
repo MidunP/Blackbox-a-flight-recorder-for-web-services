@@ -104,7 +104,7 @@ npm run format:check
 npm run build
 ```
 
-Measured test suite totals in this repository: **56 server tests (12 files)** and **9 client tests (4 files)** passing against `mongodb-memory-server` and live local HTTP targets.
+Measured test suite totals in this repository: **56 server tests (12 files)** and **9 client tests (4 files)** passing against `mongodb-memory-server` and live local HTTP targets. Fresh clone from GitHub through `npm install`, all checks, build, and live server/demo/client startup measured **416 s (~7 min)** end-to-end on Windows.
 
 ## Design decisions
 

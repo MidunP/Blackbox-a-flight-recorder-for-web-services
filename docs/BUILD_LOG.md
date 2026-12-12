@@ -122,3 +122,18 @@ Work completed:
 - npm test passed 55 server and 9 client tests, including the scheduler restart scenario. Lint, production build and formatting passed.
 - Manual failure drills, a clean README-only setup and browser verification of the revised UI remain open. The review focused on check execution, API data flow, live metrics, replay and demo selection. It did not audit every line or dependency.
 - A concurrent change in 31cb4cf added interrupted recovery handling and a regression test. Rechecking a5432f1 passed 56 server and 9 client tests. The test seeds a healthy service with a stale open incident and verifies that a subsequent successful check resolves it.
+
+## 2026-12-12 — Phase 6 completion and Phase 7 documentation
+
+Prompt:
+
+> move to next task
+
+Work completed:
+
+- Executed manual failure drill (`server` + `demo-target` + isolated `mongod` on `27029`): verified initial `200`, `503` on `/api/health` and `/api/services` when DB stopped, automatic recovery back to `200` on DB restart, `400 INVALID_URL` on `ftp://`, `timeout` on slow target, and `201` -> `200` (`duplicate: true`) on double deploy webhook.
+- Re-verified revised UI (`buildSummary`, `liveHistory`, `buildSortedFrame`) in headless Chrome at `375 px`: `scrollWidth <= innerWidth` and `0` browser exceptions across all screens.
+- Added `.gitattributes` (`eol=lf`), `endOfLine: "auto"` in `.prettierrc`, Vitest `server/vitest.config.js` + `server/tests/globalSetup.js` (`MongoBinary.getPath()`), and `afterAll` guards after fresh-clone tests caught Windows `CRLF` formatting warnings and parallel `MongoMemoryServer` download hook timeouts.
+- Fresh clone verification from GitHub (`https://github.com/MidunP/Blackbox-a-flight-recorder-for-web-services.git`) using README steps completed end-to-end in `416 s` (`6 min 56 s`): `git clone` (`3 s`), `npm install` + `.env` (`379 s`), `npm test` + `lint` + `format:check` + `build` (`411 s`), and live `/api/health`, demo target, and Vite proxy returning `200`.
+- Captured live desktop UI screenshots (`docs/screenshots/overview.png`, `docs/screenshots/service.png`, `docs/screenshots/incident-replay.png`), updated `README.md`, and ran a full git history secret scan (`0` secrets or `.env` files committed).
+- Remaining user tasks in Phase 7: record the 2-minute demo video, complete the Code0 log (`docs/CODE0.md`), rehearse module walkthroughs, and submit the repository link.
