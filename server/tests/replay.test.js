@@ -38,7 +38,7 @@ describe('GET /api/incidents/:id/replay', () => {
 
   afterAll(async () => {
     await disconnectDatabase();
-    await mongod.stop();
+    await mongod?.stop();
   });
 
   it('replays a real stored incident end-to-end and matches stored records', async () => {

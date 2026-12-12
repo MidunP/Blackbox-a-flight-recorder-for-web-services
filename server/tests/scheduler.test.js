@@ -56,10 +56,14 @@ describe('Checker and Scheduler', () => {
   });
 
   afterAll(async () => {
-    await closeServer(demo.server);
-    await closeServer(redirectServer.server);
+    if (demo?.server) {
+      await closeServer(demo.server);
+    }
+    if (redirectServer?.server) {
+      await closeServer(redirectServer.server);
+    }
     await disconnectDatabase();
-    await mongod.stop();
+    await mongod?.stop();
   });
 
   it('checks demo target through healthy, broken 500, timeout, and healed states', async () => {

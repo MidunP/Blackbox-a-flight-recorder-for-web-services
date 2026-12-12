@@ -30,7 +30,7 @@ describe('POST /api/deploys and suspect deploy selection', () => {
 
   afterAll(async () => {
     await disconnectDatabase();
-    await mongod.stop();
+    await mongod?.stop();
   });
 
   it('rejects missing, malformed, and invalid HMAC signatures with 401 and fails closed when unconfigured', async () => {

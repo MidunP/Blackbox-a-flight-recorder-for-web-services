@@ -30,7 +30,7 @@ describe('Services API', () => {
 
   afterAll(async () => {
     await disconnectDatabase();
-    await mongod.stop();
+    await mongod?.stop();
   });
 
   it('requires valid admin key for writes while allowing reads', async () => {

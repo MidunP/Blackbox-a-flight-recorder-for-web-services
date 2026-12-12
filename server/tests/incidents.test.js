@@ -68,9 +68,11 @@ describe('Incidents and SSE', () => {
 
   afterAll(async () => {
     eventBus?.closeAll();
-    await closeHttp(demo.server);
+    if (demo?.server) {
+      await closeHttp(demo.server);
+    }
     await disconnectDatabase();
-    await mongod.stop();
+    await mongod?.stop();
   });
 
   it('opens exactly one incident on 3 failures against demo target and resolves on 2 successes', async () => {

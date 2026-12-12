@@ -70,9 +70,11 @@ describe('Phase 6 hardening and failure paths', () => {
   });
 
   afterAll(async () => {
-    await closeHttpServer(slowBodyServer.server);
+    if (slowBodyServer?.server) {
+      await closeHttpServer(slowBodyServer.server);
+    }
     await disconnectDatabase();
-    await mongod.stop();
+    await mongod?.stop();
   });
 
   it('rejects malformed JSON and invalid query filters cleanly', async () => {
