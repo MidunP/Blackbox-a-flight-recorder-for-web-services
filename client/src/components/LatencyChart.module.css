@@ -12,30 +12,34 @@
   padding: 6px 10px;
   border-radius: var(--radius-control);
   background-color: var(--surface-subtle);
-  font-size: var(--text-secondary-size);
-  line-height: var(--text-secondary-line);
+  font-size: var(--text-13);
+  line-height: var(--line-13);
   color: var(--text-secondary);
   min-height: 30px;
 }
 
 .inspectorPrimary {
+  font-family: var(--font-mono);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .inspectorOk {
+  font-family: var(--font-mono);
   color: var(--ok);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .inspectorFail {
+  font-family: var(--font-mono);
   color: var(--down);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .inspectorDeploy {
-  color: var(--accent);
-  font-weight: 600;
+  font-family: var(--font-mono);
+  color: var(--text);
+  font-weight: 500;
 }
 
 .inspectorRight {
@@ -46,18 +50,18 @@
 
 .clearPin {
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   border: 1px solid var(--separator-strong);
   background-color: var(--surface);
-  color: var(--text-secondary);
+  color: var(--text);
   font: inherit;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
 }
 
 .clearPin:hover {
-  color: var(--text);
+  background-color: var(--surface-hover);
 }
 
 .svg {
@@ -70,12 +74,13 @@
 
 .axisLabel {
   fill: var(--text-secondary);
+  font-family: var(--font-mono);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
 .deployLabel {
-  fill: var(--accent);
+  fill: var(--text);
   font-size: 11px;
   font-family: var(--font-mono);
 }
@@ -85,8 +90,8 @@
   flex-wrap: wrap;
   gap: var(--space-3);
   margin-top: var(--space-2);
-  font-size: var(--text-secondary-size);
-  line-height: var(--text-secondary-line);
+  font-size: var(--text-13);
+  line-height: var(--line-13);
   color: var(--text-secondary);
 }
 
@@ -99,7 +104,7 @@
 .swatchLine {
   width: 14px;
   height: 2px;
-  background-color: var(--accent);
+  background-color: var(--ok);
 }
 
 .swatchFail {
@@ -113,18 +118,20 @@
   width: 8px;
   height: 8px;
   transform: rotate(45deg);
-  background-color: var(--accent);
+  background-color: var(--text);
 }
 
 .dataDetails {
   margin-top: var(--space-2);
-  font-size: var(--text-secondary-size);
+  font-size: var(--text-13);
   color: var(--text-secondary);
 }
 
 .dataSummary {
   cursor: pointer;
-  color: var(--accent);
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
   padding: var(--space-1) 0;
 }
 

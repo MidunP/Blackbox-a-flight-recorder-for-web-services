@@ -3,26 +3,41 @@ import { formatExactTime } from '../api/format.js';
 import styles from './LatencyChart.module.css';
 
 const WIDTH = 800;
-const HEIGHT = 220;
-const PAD = { top: 24, right: 16, bottom: 28, left: 56 };
-const PLOT_W = WIDTH - PAD.left - PAD.right;
-const PLOT_H = HEIGHT - PAD.top - PAD.bottom;
+const HEIGHT = 210;
 
 /**
- * Hand-written interactive SVG latency chart with gridlines, unit-labelled axes,
- * pointer hover inspection, gap markers on failed checks, deploy markers, and screen-reader data list.
+ * Hand-written interactive SVG latency chart with horizontal gridlines,
+ * unit-labelled axes, check + deploy inspection (hover, click-to-pin, arrow keys),
+ * failure gap markers, and optional aligned X axis (`flushX`) + `--recorder` playhead.
  *
  * @param {{
  *   checks: Array<{ id?: string, at: string | Date, ok: boolean, latencyMs: number, statusCode?: number | null, errorType?: string | null }>,
  *   deploys?: Array<{ id?: string, commitSha: string, message: string, author: string, deployedAt: string | Date }>,
  *   range?: { from: Date, to: Date },
- *   highlightTimeMs?: number | null
+ *   highlightTimeMs?: number | null,
+ *   flushX?: boolean,
+ *   compact?: boolean
  * }} props
  */
-export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = null }) {
+export function LatencyChart({
+  checks,
+  deploys = [],
+  range,
+  highlightTimeMs = null,
+  flushX = false,
+  compact = false,
+}) {
   const [hoveredItem, setHoveredItem] = useState(null);
   const [pinnedItem, setPinnedItem] = useState(null);
   const svgRef = useRef(null);
+
+  const chartHeight = compact ? 164 : HEIGHT;
+  const showXAxisLabels = !(flushX && compact);
+  const pad = flushX
+    ? { top: 20, right: 0, bottom: showXAxisLabels ? 26 : 6, left: 0 }
+    : { top: 24, right: 14, bottom: 26, left: 54 };
+  const plotW = WIDTH - pad.left - pad.right;
+  const plotH = chartHeight - pad.top - pad.bottom;
 
   const times = checks.map((c) => new Date(c.at).getTime());
   const deployTimes = deploys.map((d) => new Date(d.deployedAt).getTime());
@@ -47,14 +62,14 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
 
   const xForMs = (ms) => {
     const ratio = Math.min(1, Math.max(0, (ms - minMs) / timeSpan));
-    return PAD.left + ratio * PLOT_W;
+    return pad.left + ratio * plotW;
   };
   const yForLatency = (ms) => {
     const ratio = Math.min(1, Math.max(0, ms / maxY));
-    return PAD.top + PLOT_H - ratio * PLOT_H;
+    return pad.top + plotH - ratio * plotH;
   };
 
-  const baselineY = PAD.top + PLOT_H;
+  const baselineY = pad.top + plotH;
 
   const { segments, failedPoints, singlePoints, plottedPoints } = useMemo(() => {
     const segs = [];
@@ -99,7 +114,7 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
       plottedPoints: allPlotted,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checks, minMs, timeSpan, maxY]);
+  }, [checks, minMs, timeSpan, maxY, flushX]);
 
   const deployMarkers = deploys.map((deploy, idx) => ({
     idx,
@@ -111,7 +126,7 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
     if (!svgRef.current || (plottedPoints.length === 0 && deployMarkers.length === 0)) return;
     const rect = svgRef.current.getBoundingClientRect();
     const relX = ((event.clientX - rect.left) / rect.width) * WIDTH;
-    if (relX < PAD.left - 8 || relX > PAD.left + PLOT_W + 8) {
+    if (relX < pad.left - 8 || relX > pad.left + plotW + 8) {
       setHoveredItem(null);
       return;
     }
@@ -194,72 +209,76 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
   ];
 
   const xTicks = [
-    { label: formatExactTime(new Date(minMs)), x: PAD.left, anchor: 'start' },
+    { label: formatExactTime(new Date(minMs)), x: pad.left, anchor: 'start' },
     {
       label: formatExactTime(new Date(minMs + timeSpan / 2)),
-      x: PAD.left + PLOT_W / 2,
+      x: pad.left + plotW / 2,
       anchor: 'middle',
     },
-    { label: formatExactTime(new Date(maxMs)), x: PAD.left + PLOT_W, anchor: 'end' },
+    { label: formatExactTime(new Date(maxMs)), x: pad.left + plotW, anchor: 'end' },
   ];
 
   return (
     <div className={styles.wrapper}>
-      <div className={`${styles.inspectorBar} tabular`} aria-live="polite">
-        {activeDeploy ? (
-          <>
-            <span className={styles.inspectorPrimary}>
-              Deploy at {formatExactTime(activeDeploy.deploy.deployedAt)}
-            </span>
-            <span className={styles.inspectorRight}>
-              <span className={styles.inspectorDeploy}>
-                {activeDeploy.deploy.commitSha.slice(0, 7)} · {activeDeploy.deploy.message} (
-                {activeDeploy.deploy.author})
+      {!compact && (
+        <div className={`${styles.inspectorBar} tabular`} aria-live="polite">
+          {activeDeploy ? (
+            <>
+              <span className={styles.inspectorPrimary}>
+                Deploy at {formatExactTime(activeDeploy.deploy.deployedAt)}
               </span>
-              {pinnedItem && (
-                <button
-                  type="button"
-                  className={styles.clearPin}
-                  onClick={() => setPinnedItem(null)}
-                >
-                  Clear
-                </button>
-              )}
-            </span>
-          </>
-        ) : activePoint ? (
-          <>
-            <span className={styles.inspectorPrimary}>{formatExactTime(activePoint.check.at)}</span>
-            <span className={styles.inspectorRight}>
-              <span className={activePoint.check.ok ? styles.inspectorOk : styles.inspectorFail}>
-                {activePoint.check.ok
-                  ? `HTTP ${activePoint.check.statusCode ?? 200} · ${activePoint.check.latencyMs} ms`
-                  : `Failed · ${activePoint.check.errorType ?? `HTTP ${activePoint.check.statusCode ?? '?'}`}`}
+              <span className={styles.inspectorRight}>
+                <span className={styles.inspectorDeploy}>
+                  {activeDeploy.deploy.commitSha.slice(0, 7)} · {activeDeploy.deploy.message} (
+                  {activeDeploy.deploy.author})
+                </span>
+                {pinnedItem && (
+                  <button
+                    type="button"
+                    className={styles.clearPin}
+                    onClick={() => setPinnedItem(null)}
+                  >
+                    Clear
+                  </button>
+                )}
               </span>
-              {pinnedItem && (
-                <button
-                  type="button"
-                  className={styles.clearPin}
-                  onClick={() => setPinnedItem(null)}
-                >
-                  Clear
-                </button>
-              )}
+            </>
+          ) : activePoint ? (
+            <>
+              <span className={styles.inspectorPrimary}>
+                {formatExactTime(activePoint.check.at)}
+              </span>
+              <span className={styles.inspectorRight}>
+                <span className={activePoint.check.ok ? styles.inspectorOk : styles.inspectorFail}>
+                  {activePoint.check.ok
+                    ? `HTTP ${activePoint.check.statusCode ?? 200} · ${activePoint.check.latencyMs} ms`
+                    : `Failed · ${activePoint.check.errorType ?? `HTTP ${activePoint.check.statusCode ?? '?'}`}`}
+                </span>
+                {pinnedItem && (
+                  <button
+                    type="button"
+                    className={styles.clearPin}
+                    onClick={() => setPinnedItem(null)}
+                  >
+                    Clear
+                  </button>
+                )}
+              </span>
+            </>
+          ) : (
+            <span>
+              {checks.length > 0
+                ? 'Hover or click chart to inspect individual checks and deploys'
+                : 'Waiting for checks in this range'}
             </span>
-          </>
-        ) : (
-          <span>
-            {checks.length > 0
-              ? 'Hover or click chart to inspect individual checks and deploys'
-              : 'Waiting for checks in this range'}
-          </span>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       <svg
         ref={svgRef}
         className={styles.svg}
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        viewBox={`0 0 ${WIDTH} ${chartHeight}`}
         role="img"
         tabIndex={0}
         aria-label={`Latency chart showing ${checks.length} checks and ${deploys.length} deploys. Press Left or Right arrows to inspect checks.`}
@@ -271,50 +290,56 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
         {gridTicks.map((tick) => (
           <g key={tick.value}>
             <line
-              x1={PAD.left}
+              x1={pad.left}
               y1={tick.y}
-              x2={PAD.left + PLOT_W}
+              x2={pad.left + plotW}
               y2={tick.y}
               stroke="var(--separator)"
               strokeDasharray="3 4"
             />
-            <text x={PAD.left - 8} y={tick.y + 4} textAnchor="end" className={styles.axisLabel}>
+            <text
+              x={flushX ? 4 : pad.left - 8}
+              y={flushX ? tick.y - 4 : tick.y + 4}
+              textAnchor={flushX ? 'start' : 'end'}
+              className={styles.axisLabel}
+            >
               {tick.value} ms
             </text>
           </g>
         ))}
 
-        {xTicks.map((tick, idx) => (
-          <text
-            key={idx}
-            x={tick.x}
-            y={HEIGHT - 6}
-            textAnchor={tick.anchor}
-            className={styles.axisLabel}
-          >
-            {tick.label}
-          </text>
-        ))}
+        {showXAxisLabels &&
+          xTicks.map((tick, idx) => (
+            <text
+              key={idx}
+              x={tick.x}
+              y={chartHeight - 6}
+              textAnchor={tick.anchor}
+              className={styles.axisLabel}
+            >
+              {tick.label}
+            </text>
+          ))}
 
         {deploys.map((deploy, idx) => {
           const x = xForMs(new Date(deploy.deployedAt).getTime());
-          const labelY = idx % 2 === 0 ? PAD.top - 10 : PAD.top + 10;
-          const anchor = x > PAD.left + PLOT_W - 70 ? 'end' : 'start';
+          const labelY = pad.top - 9;
+          const anchor = x > pad.left + plotW - 70 ? 'end' : 'start';
           const textX = anchor === 'end' ? x - 6 : x + 6;
           return (
             <g key={deploy.id ?? `${deploy.commitSha}-${idx}`}>
               <line
                 x1={x}
-                y1={PAD.top}
+                y1={pad.top}
                 x2={x}
                 y2={baselineY}
-                stroke="var(--accent)"
-                strokeWidth="1.4"
+                stroke="var(--text-secondary)"
+                strokeWidth="1.2"
                 strokeDasharray="4 3"
               />
               <polygon
-                points={`${x},${PAD.top - 4} ${x + 4},${PAD.top} ${x},${PAD.top + 4} ${x - 4},${PAD.top}`}
-                fill="var(--accent)"
+                points={`${x},${pad.top - 4} ${x + 4},${pad.top} ${x},${pad.top + 4} ${x - 4},${pad.top}`}
+                fill="var(--text)"
               />
               <text x={textX} y={labelY} textAnchor={anchor} className={styles.deployLabel}>
                 {deploy.commitSha.slice(0, 7)}
@@ -328,11 +353,11 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
           const areaD = `${d} L${seg[seg.length - 1].x} ${baselineY} L${seg[0].x} ${baselineY} Z`;
           return (
             <g key={idx}>
-              <path d={areaD} fill="var(--accent)" fillOpacity="0.07" />
+              <path d={areaD} fill="var(--ok)" fillOpacity="0.06" />
               <path
                 d={d}
                 fill="none"
-                stroke="var(--accent)"
+                stroke="var(--ok)"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -342,18 +367,18 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
         })}
 
         {singlePoints.map((pt, idx) => (
-          <circle key={idx} cx={pt.x} cy={pt.y} r="3" fill="var(--accent)" />
+          <circle key={idx} cx={pt.x} cy={pt.y} r="3" fill="var(--ok)" />
         ))}
 
         {failedPoints.map((pt, idx) => (
           <g key={idx}>
             <line
               x1={pt.x}
-              y1={PAD.top + 6}
+              y1={pad.top + 6}
               x2={pt.x}
               y2={pt.y}
               stroke="var(--down)"
-              strokeOpacity="0.25"
+              strokeOpacity="0.28"
               strokeWidth="1"
             />
             <circle cx={pt.x} cy={pt.y} r="3.5" fill="var(--down)" />
@@ -364,7 +389,7 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
           <g>
             <line
               x1={activePoint.x}
-              y1={PAD.top}
+              y1={pad.top}
               x2={activePoint.x}
               y2={baselineY}
               stroke="var(--separator-strong)"
@@ -374,7 +399,7 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
               cx={activePoint.x}
               cy={activePoint.y}
               r="5"
-              fill={activePoint.check.ok ? 'var(--accent)' : 'var(--down)'}
+              fill={activePoint.check.ok ? 'var(--ok)' : 'var(--down)'}
               stroke="var(--surface)"
               strokeWidth="2"
             />
@@ -385,15 +410,15 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
           <g>
             <line
               x1={activeDeploy.x}
-              y1={PAD.top}
+              y1={pad.top}
               x2={activeDeploy.x}
               y2={baselineY}
-              stroke="var(--accent)"
-              strokeWidth="2"
+              stroke="var(--text)"
+              strokeWidth="1.8"
             />
             <polygon
-              points={`${activeDeploy.x},${PAD.top - 6} ${activeDeploy.x + 6},${PAD.top} ${activeDeploy.x},${PAD.top + 6} ${activeDeploy.x - 6},${PAD.top}`}
-              fill="var(--accent)"
+              points={`${activeDeploy.x},${pad.top - 6} ${activeDeploy.x + 6},${pad.top} ${activeDeploy.x},${pad.top + 6} ${activeDeploy.x - 6},${pad.top}`}
+              fill="var(--text)"
               stroke="var(--surface)"
               strokeWidth="1.5"
             />
@@ -403,52 +428,56 @@ export function LatencyChart({ checks, deploys = [], range, highlightTimeMs = nu
         {highlightTimeMs !== null && (
           <line
             x1={xForMs(highlightTimeMs)}
-            y1={PAD.top}
+            y1={pad.top}
             x2={xForMs(highlightTimeMs)}
             y2={baselineY}
-            stroke="var(--text)"
-            strokeWidth="1.6"
+            stroke="var(--recorder)"
+            strokeWidth="2"
           />
         )}
       </svg>
 
-      <div className={styles.legend}>
-        <span className={styles.legendItem}>
-          <span className={styles.swatchLine} aria-hidden="true" /> Latency (ms)
-        </span>
-        <span className={styles.legendItem}>
-          <span className={styles.swatchFail} aria-hidden="true" /> Failed check (gap)
-        </span>
-        <span className={styles.legendItem}>
-          <span className={styles.swatchDeploy} aria-hidden="true" /> Deploy
-        </span>
-      </div>
+      {!compact && (
+        <>
+          <div className={styles.legend}>
+            <span className={styles.legendItem}>
+              <span className={styles.swatchLine} aria-hidden="true" /> Latency (ms)
+            </span>
+            <span className={styles.legendItem}>
+              <span className={styles.swatchFail} aria-hidden="true" /> Failed check (gap)
+            </span>
+            <span className={styles.legendItem}>
+              <span className={styles.swatchDeploy} aria-hidden="true" /> Deploy
+            </span>
+          </div>
 
-      <details className={styles.dataDetails}>
-        <summary className={styles.dataSummary}>
-          Check and deploy data list ({checks.length} checks, {deploys.length} deploys)
-        </summary>
-        {checks.length === 0 && deploys.length === 0 ? (
-          <p>No checks or deploys in this time range.</p>
-        ) : (
-          <ul className={`${styles.dataList} tabular`}>
-            {deploys.map((deploy, idx) => (
-              <li key={`d-${deploy.id ?? idx}`}>
-                {formatExactTime(deploy.deployedAt)} — Deploy {deploy.commitSha.slice(0, 7)} (
-                {deploy.message}, {deploy.author})
-              </li>
-            ))}
-            {checks.map((check, idx) => (
-              <li key={`c-${check.id ?? idx}`}>
-                {formatExactTime(check.at)} —{' '}
-                {check.ok
-                  ? `OK (${check.statusCode ?? 200}, ${check.latencyMs} ms)`
-                  : `Failed (${check.errorType ?? `HTTP ${check.statusCode ?? '?'}`})`}
-              </li>
-            ))}
-          </ul>
-        )}
-      </details>
+          <details className={styles.dataDetails}>
+            <summary className={styles.dataSummary}>
+              Check and deploy data list ({checks.length} checks, {deploys.length} deploys)
+            </summary>
+            {checks.length === 0 && deploys.length === 0 ? (
+              <p>No checks or deploys in this time range.</p>
+            ) : (
+              <ul className={`${styles.dataList} tabular`}>
+                {deploys.map((deploy, idx) => (
+                  <li key={`d-${deploy.id ?? idx}`}>
+                    {formatExactTime(deploy.deployedAt)} — Deploy {deploy.commitSha.slice(0, 7)} (
+                    {deploy.message}, {deploy.author})
+                  </li>
+                ))}
+                {checks.map((check, idx) => (
+                  <li key={`c-${check.id ?? idx}`}>
+                    {formatExactTime(check.at)} —{' '}
+                    {check.ok
+                      ? `OK (${check.statusCode ?? 200}, ${check.latencyMs} ms)`
+                      : `Failed (${check.errorType ?? `HTTP ${check.statusCode ?? '?'}`})`}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
+        </>
+      )}
     </div>
   );
 }
