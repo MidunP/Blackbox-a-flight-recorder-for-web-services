@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import express from 'express';
 import { createEventBus } from './lib/eventBus.js';
 import { requireDatabase } from './middleware/requireDatabase.js';
@@ -11,6 +13,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 /**
  * Creates the Express application without binding a network port.
  * @param {{
+ *   clientDir?: string,
  *   adminKey?: string,
  *   webhookSecret?: string,
  *   allowPrivateTargets?: boolean,
@@ -39,6 +42,24 @@ export function createApp(options = {}) {
   app.use('/api/incidents', requireDatabase, incidentsRouter);
   app.use('/api/events', createEventsRouter(eventBus));
 
+  if (options.clientDir) {
+    const index = path.join(options.clientDir, 'index.html');
+    if (!fs.existsSync(index))
+      throw new Error('Missing client build. Run npm run build before npm start.');
+    app.use('/api', notFoundHandler);
+    app.use(
+      '/assets',
+      express.static(path.join(options.clientDir, 'assets'), {
+        immutable: true,
+        maxAge: '1y',
+        index: false,
+      }),
+    );
+    app.get(['/', '/docs', '/services/:id', '/incidents/:id'], (_req, res) => {
+      res.set('Cache-Control', 'no-cache');
+      res.sendFile(index);
+    });
+  }
   app.use(notFoundHandler);
   app.use(errorHandler);
 

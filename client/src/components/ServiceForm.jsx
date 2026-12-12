@@ -169,7 +169,7 @@ export function ServiceForm({ mode = 'create', initialValues, submitLabel, onCan
   const resolvedLabel = submitLabel || (mode === 'edit' ? 'Save changes' : 'Start monitoring');
 
   return (
-    <div className={styles.splitLayout}>
+    <div className={styles.splitLayout} data-mode={mode}>
       <form className={styles.formPanel} onSubmit={handleSubmit} noValidate>
         {serverError && (
           <p className={styles.bannerError} role="alert">

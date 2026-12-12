@@ -16,8 +16,8 @@ export function createServicesController(options = {}) {
   const { eventBus } = options;
 
   return {
-    async list(_req, res) {
-      const services = await listServices();
+    async list(req, res) {
+      const services = await listServices({ overview: req.query.view === 'overview' });
       res.json({ services });
     },
 

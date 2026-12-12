@@ -26,7 +26,7 @@ const replay = {
   checks: [
     { at: at(1700), ok: false },
     { at: at(1800), ok: false },
-    { at: at(1840), ok: true },
+    { at: at(1840), ok: true, latencyMs: 45 },
   ],
   events: [
     { type: 'deploy', at: at(1750), ...suspect },
@@ -82,6 +82,7 @@ it('renders the replay deck using the server response fields and jump controls',
   const html = renderToStaticMarkup(
     createElement(IncidentReplay, { replay, suspectDeploy: suspect }),
   );
+  expect(html).not.toContain('NaN');
   expect(html).toContain('Export JSON');
   expect(html).toContain('First failure');
   expect(html).toContain('min="0"');

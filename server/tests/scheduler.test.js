@@ -5,6 +5,7 @@ import { createDemoTargetApp } from '../../demo-target/src/app.js';
 import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
 import { Check } from '../src/models/Check.js';
 import { Service } from '../src/models/Service.js';
+import { updateService } from '../src/services/servicesService.js';
 import { executeCheck } from '../src/scheduler/checker.js';
 import {
   claimDueServices,
@@ -69,7 +70,7 @@ describe('Checker and Scheduler', () => {
   it('checks demo target through healthy, broken 500, timeout, and healed states', async () => {
     const service = {
       url: `${demo.baseUrl}/health`,
-      timeoutMs: 150,
+      timeoutMs: 2000,
       expectedStatus: 200,
     };
 
@@ -93,7 +94,10 @@ describe('Checker and Scheduler', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ mode: 'timeout', delayMs: 800 }),
     });
-    const timeoutResult = await executeCheck(service, { allowPrivateTargets: true });
+    const timeoutResult = await executeCheck(
+      { ...service, timeoutMs: 150 },
+      { allowPrivateTargets: true },
+    );
     expect(timeoutResult.ok).toBe(false);
     expect(timeoutResult.statusCode).toBeNull();
     expect(timeoutResult.errorType).toBe('timeout');
@@ -116,6 +120,53 @@ describe('Checker and Scheduler', () => {
       },
     );
     expect(result.errorType).toBe('timeout');
+  });
+
+  it.each([
+    [{ expectedStatus: 204 }, 0],
+    [{ url: 'https://example.org/health' }, 0],
+    [{ timeoutMs: 300 }, 0],
+    [{ intervalSec: 60 }, 0],
+    [{ name: 'Renamed' }, 1],
+  ])('uses only checks compatible with a mid-flight edit %j', async (patch, expected) => {
+    const service = await Service.create({
+      name: 'Original',
+      url: demo.baseUrl,
+      intervalSec: 10,
+      timeoutMs: 500,
+      nextCheckAt: new Date(0),
+    });
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const scheduler = createScheduler({
+      checkFn: async () => {
+        await gate;
+        return {
+          at: new Date(),
+          ok: false,
+          statusCode: 204,
+          latencyMs: 3,
+          errorType: 'unexpected_status',
+        };
+      },
+    });
+    try {
+      await scheduler.tick();
+      expect(scheduler.inFlightCount()).toBe(1);
+      await updateService(service.id, patch, {
+        lookupFn: async () => [{ address: '93.184.216.34', family: 4 }],
+      });
+    } finally {
+      release();
+      await scheduler.stop();
+    }
+    expect(await Check.countDocuments({ serviceId: service._id })).toBe(expected);
+    const current = await Service.findById(service.id);
+    expect(current.failStreak).toBe(expected);
+    expect(current.state).toBe(expected ? 'failing' : 'unknown');
+    if (!expected) expect(current.nextCheckAt.getTime()).toBeLessThanOrEqual(Date.now());
   });
 
   it('does not overlap checks when the previous run is still pending', async () => {

@@ -8,11 +8,10 @@ import {
   formatServiceMetric,
 } from '../../api/format.js';
 import { fetchIncident, fetchIncidents } from '../../api/incidents.js';
-import { fetchServiceChecks, fetchServiceDeploys, fetchServices } from '../../api/services.js';
+import { fetchServices } from '../../api/services.js';
 import { useDelayedLoading } from '../../api/useDelayedLoading.js';
 import { useLiveEvents } from '../../api/useLiveEvents.js';
 import { AppHeader } from '../../components/AppHeader.jsx';
-import headerStyles from '../../components/AppHeader.module.css';
 import { LiveBanner } from '../../components/LiveBanner.jsx';
 import { ListSkeleton } from '../../components/Skeleton.jsx';
 import { StatusMark } from '../../components/StatusMark.jsx';
@@ -92,33 +91,17 @@ export function OverviewPage() {
     }
     setError(null);
     try {
-      const to = new Date();
-      const from = new Date(to.getTime() - HISTORY_FETCH_WINDOW_MS);
-
       const [serviceList, incidentList] = await Promise.all([
         fetchServices(signal),
         fetchIncidents({ limit: 10 }, signal),
       ]);
 
-      const historyEntries = await Promise.all(
-        serviceList.map(async (svc) => {
-          const [svcChecks, svcDeploys] = await Promise.all([
-            fetchServiceChecks(svc.id, { from, to }, signal),
-            fetchServiceDeploys(svc.id, { from, to }, signal),
-          ]);
-          return [svc.id, svcChecks, svcDeploys];
-        }),
-      );
-
       const nextChecks = {};
       const nextDeploys = {};
-      for (const [id, svcChecks, svcDeploys] of historyEntries) {
-        nextChecks[id] = svcChecks;
-        nextDeploys[id] = svcDeploys;
-      }
-
       const nextMap = new Map();
       for (const svc of serviceList) {
+        nextChecks[svc.id] = svc.recentChecks ?? [];
+        nextDeploys[svc.id] = svc.recentDeploys ?? [];
         nextMap.set(svc.id, svc.state);
       }
       previousStatesRef.current = nextMap;
@@ -150,7 +133,7 @@ export function OverviewPage() {
       }
       setError(err instanceof Error ? err.message : 'Unable to reach server');
     } finally {
-      if (!background) {
+      if (!background && !signal?.aborted) {
         setLoading(false);
       }
     }
@@ -346,26 +329,20 @@ export function OverviewPage() {
   const summary = buildSummary(orderedServices, nowMs, {
     activeIncident: activeIncidentDetail,
   });
+  const [status, setStatus] = useState(null);
   const [query, setQuery] = useState('');
   const search = query.trim().toLowerCase();
+  const counts = { healthy: 0, failing: 0, down: 0, unknown: 0 };
+  for (const service of orderedServices) counts[service.state] += 1;
   const visibleServices = orderedServices.filter(
-    ({ name, url }) =>
-      !search || name.toLowerCase().includes(search) || url.toLowerCase().includes(search),
+    ({ name, url, state }) =>
+      (!status || state === status) &&
+      (!search || name.toLowerCase().includes(search) || url.toLowerCase().includes(search)),
   );
-  const showTopAddButton = !loading && !error && orderedServices.length > 0;
 
   return (
     <>
-      <AppHeader
-        connectionState={connectionState}
-        action={
-          showTopAddButton ? (
-            <Link to="/services/new" className={headerStyles.primaryAction}>
-              Add service
-            </Link>
-          ) : null
-        }
-      />
+      <AppHeader connectionState={connectionState} />
 
       <main className={styles.page}>
         <LiveBanner connectionState={connectionState} />
@@ -395,9 +372,7 @@ export function OverviewPage() {
               Add a URL to start recording response times, outages and deployments.
             </p>
             <div className={styles.emptyActions}>
-              <Link to="/services/new" className={styles.primaryAction}>
-                Add service
-              </Link>
+              <AddServiceLink />
               <Link to="/docs" className={styles.inlineLink}>
                 How Blackbox works
               </Link>
@@ -433,6 +408,24 @@ export function OverviewPage() {
                     )}
                   </p>
                 )}
+                <div
+                  role="group"
+                  aria-label="Filter services by status"
+                  className={styles.statusFilters}
+                >
+                  {Object.entries(counts).map(([state, count]) => (
+                    <button
+                      key={state}
+                      type="button"
+                      data-state={state}
+                      aria-pressed={status === state}
+                      onClick={() => setStatus(status === state ? null : state)}
+                    >
+                      <StatusMark state={state} compact />
+                      <strong>{count}</strong>
+                    </button>
+                  ))}
+                </div>
               </header>
             )}
 
@@ -440,10 +433,15 @@ export function OverviewPage() {
               <h2 className={styles.servicesHeading}>
                 Services{' '}
                 <span aria-live="polite">
-                  {search ? visibleServices.length + ' of ' : ''}
+                  {search || status ? visibleServices.length + ' of ' : ''}
                   {orderedServices.length}
                 </span>
               </h2>
+              {status && (
+                <button type="button" className={styles.clear} onClick={() => setStatus(null)}>
+                  All states
+                </button>
+              )}
               <label className={styles.search}>
                 <svg
                   width="16"
@@ -468,6 +466,7 @@ export function OverviewPage() {
                   }}
                 />
               </label>
+              <AddServiceLink />
             </div>
             <section
               aria-label="Monitored services"
@@ -509,8 +508,15 @@ export function OverviewPage() {
               {visibleServices.length === 0 && (
                 <div className={styles.noIncidents}>
                   No matching services.{' '}
-                  <button type="button" className={styles.clear} onClick={() => setQuery('')}>
-                    Clear filter
+                  <button
+                    type="button"
+                    className={styles.clear}
+                    onClick={() => {
+                      setQuery('');
+                      setStatus(null);
+                    }}
+                  >
+                    Clear filters
                   </button>
                 </div>
               )}
@@ -612,5 +618,66 @@ export function OverviewPage() {
         )}
       </main>
     </>
+  );
+}
+
+function AddServiceLink() {
+  const button = useRef(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    function showPreview() {
+      if (window.location.hash !== '#add-service') return;
+      button.current?.scrollIntoView({ block: 'center' });
+      button.current?.focus({ preventScroll: true });
+      setVisible(true);
+    }
+    showPreview();
+    window.addEventListener('hashchange', showPreview);
+    return () => window.removeEventListener('hashchange', showPreview);
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    function dismiss(event) {
+      if (event.key === 'Escape') setVisible(false);
+    }
+    document.addEventListener('keydown', dismiss);
+    return () => document.removeEventListener('keydown', dismiss);
+  }, [visible]);
+
+  return (
+    <span
+      className={styles.addAnchor}
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') setVisible(true);
+      }}
+      onPointerLeave={() => setVisible(false)}
+      onFocus={(event) => {
+        if (event.target.matches(':focus-visible')) setVisible(true);
+      }}
+      onBlur={() => setVisible(false)}
+    >
+      <Link
+        id="add-service"
+        ref={button}
+        to="/services/new"
+        className={styles.addService}
+        aria-describedby="add-service-hint"
+      >
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none">
+          <path
+            d="M9 3.5v11M3.5 9h11"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </svg>
+        Add service
+      </Link>
+      <span id="add-service-hint" role="tooltip" className={styles.addHint} hidden={!visible}>
+        <strong>Step 1 · Add a service</strong>
+        Give it a name and enter its health check URL.
+      </span>
+    </span>
   );
 }

@@ -22,14 +22,14 @@ export async function claimDueServices(limit, now = new Date(), activeIds = []) 
   const candidates = await Service.find({ _id: { $nin: activeIds }, nextCheckAt: { $lte: now } })
     .sort({ nextCheckAt: 1 })
     .limit(limit)
-    .select({ _id: 1, intervalSec: 1 })
+    .select({ _id: 1, intervalSec: 1, __v: 1 })
     .lean();
 
   const claimed = [];
   for (const candidate of candidates) {
     const nextCheckAt = new Date(now.getTime() + candidate.intervalSec * 1000);
     const updated = await Service.findOneAndUpdate(
-      { _id: candidate._id, nextCheckAt: { $lte: now } },
+      { _id: candidate._id, __v: candidate.__v, nextCheckAt: { $lte: now } },
       { $set: { nextCheckAt } },
       { returnDocument: 'after' },
     ).lean();
@@ -45,7 +45,7 @@ export async function claimDueServices(limit, now = new Date(), activeIds = []) 
  * Discards the check if the service was deleted mid-check.
  * @param {import('mongoose').Types.ObjectId | string} serviceId
  * @param {{ at: Date, ok: boolean, statusCode: number | null, latencyMs: number, errorType: string | null }} result
- * @param {{ eventBus?: ReturnType<import('../lib/eventBus.js').createEventBus> }} [options]
+ * @param {{ checkVersion?: number, eventBus?: ReturnType<import('../lib/eventBus.js').createEventBus> }} [options]
  */
 export async function recordCheckResult(serviceId, result, options = {}) {
   const { eventBus } = options;
@@ -56,7 +56,7 @@ export async function recordCheckResult(serviceId, result, options = {}) {
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const current = await Service.findById(serviceId).lean();
-    if (!current) {
+    if (!current || (options.checkVersion !== undefined && current.__v !== options.checkVersion)) {
       return null;
     }
 
@@ -66,6 +66,7 @@ export async function recordCheckResult(serviceId, result, options = {}) {
     updatedService = await Service.findOneAndUpdate(
       {
         _id: serviceId,
+        __v: current.__v,
         state: current.state,
         failStreak: current.failStreak,
         successStreak: current.successStreak,
@@ -177,7 +178,7 @@ export function createScheduler(options = {}) {
   async function runServiceCheck(service) {
     try {
       const result = await checkFn(service, { allowPrivateTargets, lookupFn });
-      await recordCheckResult(service._id, result, { eventBus });
+      await recordCheckResult(service._id, result, { eventBus, checkVersion: service.__v });
     } catch (err) {
       logger.error('Service check execution failed', {
         serviceId: String(service._id),

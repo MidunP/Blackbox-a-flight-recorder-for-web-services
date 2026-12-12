@@ -21,6 +21,29 @@ describe('parseEnv', () => {
     ).toThrow(/ADMIN_KEY/);
   });
 
+  it('rejects the private demo override in production', () => {
+    expect(() =>
+      parseEnv({
+        NODE_ENV: 'production',
+        MONGODB_URI: 'mongodb://localhost/db',
+        ADMIN_KEY: 'test',
+        DEPLOY_WEBHOOK_SECRET: 'test',
+        ALLOW_PRIVATE_TARGETS: 'true',
+      }),
+    ).toThrow(/ALLOW_PRIVATE_TARGETS/);
+  });
+
+  it('rejects example keys on production startup', () => {
+    expect(() =>
+      parseEnv({
+        NODE_ENV: 'production',
+        MONGODB_URI: 'mongodb://localhost/db',
+        ADMIN_KEY: 'change-this-admin-key',
+        DEPLOY_WEBHOOK_SECRET: 'change-this-deploy-secret',
+      }),
+    ).toThrow(/ADMIN_KEY.*DEPLOY_WEBHOOK_SECRET/);
+  });
+
   it('rejects invalid port numbers', () => {
     expect(() => parseEnv({ PORT: '70000' })).toThrow(/PORT/);
     expect(() => parseEnv({ PORT: 'not-a-port' })).toThrow(/PORT/);

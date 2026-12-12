@@ -91,22 +91,30 @@ export function serializeCheck(doc) {
 /**
  * Lists all services sorted with down and failing services first, then alphabetically.
  */
-export async function listServices() {
-  // Limit inside the join so a sparkline never materializes the full retention window.
-  const docs = await Service.aggregate([
-    {
+export async function listServices({ overview = false } = {}) {
+  const now = new Date();
+  const range = { $gte: new Date(now.getTime() - 30 * 60_000), $lte: now };
+  // Bound each join even if a target produces an unexpected burst of events.
+  function history(model, field, as, limit) {
+    return {
       $lookup: {
-        from: Check.collection.name,
-        let: { id: '$_id' },
+        from: model.collection.name,
+        localField: '_id',
+        foreignField: 'serviceId',
         pipeline: [
-          { $match: { $expr: { $eq: ['$serviceId', '$$id'] } } },
-          { $sort: { at: -1 } },
-          { $limit: OVERVIEW_SPARKLINE_LIMIT },
+          ...(overview ? [{ $match: { [field]: range } }] : []),
+          { $sort: { [field]: -1 } },
+          { $limit: limit },
         ],
-        as: 'recentChecks',
+        as,
       },
-    },
-  ]);
+    };
+  }
+  const pipeline = [
+    history(Check, 'at', 'recentChecks', overview ? 360 : OVERVIEW_SPARKLINE_LIMIT),
+  ];
+  if (overview) pipeline.push(history(Deploy, 'deployedAt', 'recentDeploys', 200));
+  const docs = await Service.aggregate(pipeline);
   docs.sort((a, b) => {
     const rankDiff = (STATE_SORT_ORDER[a.state] ?? 9) - (STATE_SORT_ORDER[b.state] ?? 9);
     if (rankDiff !== 0) {
@@ -118,6 +126,7 @@ export async function listServices() {
   return docs.map((doc) => ({
     ...serializeService(doc),
     recentChecks: doc.recentChecks.reverse().map(serializeCheck),
+    ...(overview ? { recentDeploys: doc.recentDeploys.reverse().map(serializeDeploy) } : {}),
   }));
 }
 
@@ -172,14 +181,25 @@ export async function updateService(id, patch, options = {}) {
     await resolveAndValidateTarget(patch.url, options);
   }
 
-  if (patch.name !== undefined) existing.name = patch.name;
-  if (patch.url !== undefined) existing.url = patch.url;
-  if (patch.intervalSec !== undefined) existing.intervalSec = patch.intervalSec;
-  if (patch.timeoutMs !== undefined) existing.timeoutMs = patch.timeoutMs;
-  if (patch.expectedStatus !== undefined) existing.expectedStatus = patch.expectedStatus;
-
-  await existing.save();
-  return serializeService(existing.toObject());
+  const changed = ['url', 'intervalSec', 'timeoutMs', 'expectedStatus'].some(
+    (field) => patch[field] !== undefined && patch[field] !== existing[field],
+  );
+  // Only monitoring edits invalidate checks. Scheduler writes never change this version.
+  const updated = await Service.findOneAndUpdate(
+    { _id: id, __v: existing.__v },
+    changed ? { $set: { ...patch, nextCheckAt: new Date() }, $inc: { __v: 1 } } : { $set: patch },
+    { returnDocument: 'after', runValidators: true },
+  ).lean();
+  if (!updated) {
+    if (!(await Service.exists({ _id: id })))
+      throw new AppError(404, 'SERVICE_NOT_FOUND', 'Service not found');
+    throw new AppError(
+      409,
+      'SERVICE_CHANGED',
+      'Monitoring settings changed. Reload the service and try again.',
+    );
+  }
+  return serializeService(updated);
 }
 
 /**

@@ -2,13 +2,13 @@
   color-scheme: light dark;
 
   /* Core flight-recorder palette (light) */
-  --bg: #f8f9fa;
+  --bg: #f3f6fc;
   --surface: #ffffff;
   --surface-subtle: rgba(21, 25, 30, 0.045);
   --surface-hover: rgba(21, 25, 30, 0.04);
-  --surface-inset: #eff0f2;
-  --text: #15191e;
-  --text-secondary: #515a66;
+  --surface-inset: #e8eef9;
+  --text: #152341;
+  --text-secondary: #4b5c77;
   --recorder: #b23c00;
   --ok: #17703a;
   --warn: #7a4e00;
@@ -26,12 +26,12 @@
   /* Compatibility mappings until remaining views adopt Steps 2-4 tokens */
   --border: var(--separator);
   --border-strong: var(--separator-strong);
-  --accent: var(--text);
+  --accent: #364fd1;
   --accent-text: var(--bg);
-  --accent-bg: var(--surface-subtle);
+  --accent-bg: color-mix(in srgb, var(--accent) 12%, transparent);
   --shadow-surface: none;
   --shadow-segment: 0 1px 3px rgb(0 0 0 / 10%);
-  --focus-ring: 0 0 0 2px var(--text);
+  --focus-ring: 0 0 0 2px var(--accent);
 
   /* Typography */
   --font-sans: 'Instrument Sans Variable', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -83,13 +83,14 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #141516;
-    --surface: #1e2022;
+    --bg: #0d1424;
+    --accent: #99b5ff;
+    --surface: #172239;
     --surface-subtle: rgba(232, 236, 240, 0.06);
     --surface-hover: rgba(232, 236, 240, 0.05);
-    --surface-inset: #161819;
+    --surface-inset: #111b30;
     --text: #f4f5f6;
-    --text-secondary: #b0b4ba;
+    --text-secondary: #afbed7;
     --recorder: #ff7a33;
     --ok: #3fcf77;
     --warn: #f2b233;
@@ -106,13 +107,14 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #141516;
-  --surface: #1e2022;
+  --bg: #0d1424;
+  --accent: #99b5ff;
+  --surface: #172239;
   --surface-subtle: rgba(232, 236, 240, 0.06);
   --surface-hover: rgba(232, 236, 240, 0.05);
-  --surface-inset: #161819;
+  --surface-inset: #111b30;
   --text: #f4f5f6;
-  --text-secondary: #b0b4ba;
+  --text-secondary: #afbed7;
   --recorder: #ff7a33;
   --ok: #3fcf77;
   --warn: #f2b233;
@@ -170,6 +172,13 @@ body {
   line-height: var(--line-15);
   font-weight: 400;
   -webkit-font-smoothing: antialiased;
+}
+
+body {
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse 65% 380px at 10% 0%, var(--accent-bg), transparent),
+    radial-gradient(ellipse 50% 340px at 92% 0%, rgb(40 191 187 / 10%), transparent);
 }
 
 button,

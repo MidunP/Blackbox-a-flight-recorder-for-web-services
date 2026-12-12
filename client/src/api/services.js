@@ -4,7 +4,7 @@ import { apiRequest } from './client.js';
  * @param {AbortSignal} [signal]
  */
 export async function fetchServices(signal) {
-  const data = await apiRequest('/api/services', { signal });
+  const data = await apiRequest('/api/services?view=overview', { signal });
   return data.services;
 }
 

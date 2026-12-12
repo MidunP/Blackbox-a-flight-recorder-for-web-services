@@ -5,6 +5,7 @@ import { createApp } from '../src/app.js';
 import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
 import { Check } from '../src/models/Check.js';
 import { Deploy } from '../src/models/Deploy.js';
+import { updateService } from '../src/services/servicesService.js';
 import { Service } from '../src/models/Service.js';
 
 const ADMIN_KEY = 'test-admin-secret';
@@ -225,6 +226,40 @@ describe('Services API', () => {
     expect(await Check.countDocuments({ serviceId })).toBe(0);
   });
 
+  it('bundles only the last 30 minutes of checks and deploys per service for the dashboard', async () => {
+    const [first] = await Service.create(
+      ['A', 'B'].map((name) => ({
+        name,
+        url: 'https://example.com',
+        intervalSec: 30,
+        timeoutMs: 500,
+      })),
+    );
+    const now = Date.now();
+    const times = [45, 4, 1].map((minutes) => new Date(now - minutes * 60000));
+    await Check.insertMany(
+      times.map((at, i) => ({ serviceId: first._id, at, ok: true, latencyMs: i })),
+    );
+    await Deploy.insertMany(
+      times.map((deployedAt, i) => ({
+        serviceId: first._id,
+        deployedAt,
+        commitSha: 'abcd' + i,
+        message: 'release',
+        author: 'tester',
+      })),
+    );
+    const { body } = await request(app).get('/api/services?view=overview').expect(200);
+    const [a, b] = body.services;
+    expect(a.recentChecks.map((c) => c.latencyMs)).toEqual([1, 2]);
+    expect(a.recentDeploys.map((d) => d.commitSha)).toEqual(['abcd1', 'abcd2']);
+    expect(b.recentChecks).toEqual([]);
+    expect(b.recentDeploys).toEqual([]);
+    expect((await request(app).get('/api/services')).body.services[0]).not.toHaveProperty(
+      'recentDeploys',
+    );
+  });
+
   it('returns only the latest 20 checks per service in chronological order', async () => {
     const services = await Service.create(
       ['A', 'B', 'C'].map((name) => ({
@@ -253,6 +288,31 @@ describe('Services API', () => {
       expect(service.recentChecks.every((c) => c.serviceId === service.id)).toBe(true);
     }
     expect(body.services[2].recentChecks).toEqual([]);
+  });
+
+  it('rejects a stale patch if another editor changes timing during DNS validation', async () => {
+    const service = await Service.create({
+      name: 'Concurrent',
+      url: 'https://example.com',
+      intervalSec: 60,
+      timeoutMs: 500,
+    });
+    const patch = updateService(
+      service.id,
+      { url: 'https://example.org', timeoutMs: 15000 },
+      {
+        lookupFn: async () => {
+          await updateService(service.id, { intervalSec: 10 });
+          return PUBLIC_LOOKUP();
+        },
+      },
+    );
+    await expect(patch).rejects.toMatchObject({ statusCode: 409 });
+    expect(await Service.findById(service.id)).toMatchObject({
+      intervalSec: 10,
+      timeoutMs: 500,
+      url: 'https://example.com',
+    });
   });
 
   it('validates malformed ObjectIds cleanly', async () => {

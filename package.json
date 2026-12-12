@@ -10,6 +10,7 @@
     "demo-target"
   ],
   "scripts": {
+    "start": "node server/src/index.js --serve-client",
     "dev:server": "npm --workspace=server run dev",
     "dev:client": "npm --workspace=client run dev",
     "dev:demo": "npm --workspace=demo-target run dev",

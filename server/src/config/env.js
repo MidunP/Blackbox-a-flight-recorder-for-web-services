@@ -20,6 +20,24 @@ const envSchema = z
     CLIENT_ORIGIN: z.string().trim().url().default('http://localhost:5173'),
   })
   .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production') {
+      for (const field of ['ADMIN_KEY', 'DEPLOY_WEBHOOK_SECRET']) {
+        if (['change-this-admin-key', 'change-this-deploy-secret'].includes(env[field])) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [field],
+            message: 'Replace the example value before starting production.',
+          });
+        }
+      }
+    }
+    if (env.NODE_ENV === 'production' && env.ALLOW_PRIVATE_TARGETS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['ALLOW_PRIVATE_TARGETS'],
+        message: 'Private targets are only supported for local development',
+      });
+    }
     if (env.NODE_ENV === 'production' && !env.MONGODB_URI) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

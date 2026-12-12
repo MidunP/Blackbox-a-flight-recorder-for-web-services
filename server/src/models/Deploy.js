@@ -40,4 +40,6 @@ const deploySchema = new mongoose.Schema(
 
 deploySchema.index({ serviceId: 1, commitSha: 1, deployedAt: 1 }, { unique: true });
 
+deploySchema.index({ serviceId: 1, deployedAt: -1 });
+
 export const Deploy = mongoose.models.Deploy || mongoose.model('Deploy', deploySchema);
