@@ -15,3 +15,7 @@ Work completed:
 - Configured ESLint 9 flat config and Prettier across server and client.
 - Implemented Phase 0 server (`env.js`, `database.js`, `errors.js`, `logger.js`, `errorHandler.js`, `healthController.js`, `healthRoutes.js`, `app.js`, `index.js`) and client (`tokens.css`, `api/health.js`, `App.jsx`).
 - Added Vitest + Supertest tests for env validation and `/api/health` (200 connected, 503 disconnected, 404 unknown route).
+- Created public GitHub repo `https://github.com/MidunP/blackbox` and pushed initial commits (`main`).
+- Verified `npm run lint`, `npm run format:check`, `npm run build` (`vite build`), and `npm test` (2 test files, 7 tests passing via `mongodb-memory-server`).
+- Verified live server + Vite proxy (`503` while DB down, auto-reconnected to `200` when temporary `mongod 7.0.24` started on `127.0.0.1:27017`, `200` through `http://localhost:5173/api/health`).
+- Unfinished in Phase 0: confirm Code0 CLI / Frigga sign-in and opening the repo in Code0; start persistent local MongoDB (Docker Desktop / `mongod`) or configure Atlas `MONGODB_URI` in `.env`.
