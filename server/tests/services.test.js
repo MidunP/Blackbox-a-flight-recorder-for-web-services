@@ -1,0 +1,209 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import { createApp } from '../src/app.js';
+import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
+import { Check } from '../src/models/Check.js';
+import { Service } from '../src/models/Service.js';
+
+const ADMIN_KEY = 'test-admin-secret';
+const PUBLIC_LOOKUP = async () => [{ address: '93.184.216.34', family: 4 }];
+
+describe('Services API', () => {
+  let mongod;
+  let app;
+
+  beforeAll(async () => {
+    mongod = await MongoMemoryServer.create();
+    await connectDatabase(mongod.getUri());
+    app = createApp({
+      adminKey: ADMIN_KEY,
+      allowPrivateTargets: false,
+      lookupFn: PUBLIC_LOOKUP,
+    });
+  });
+
+  beforeEach(async () => {
+    await Promise.all([Service.deleteMany({}), Check.deleteMany({})]);
+  });
+
+  afterAll(async () => {
+    await disconnectDatabase();
+    await mongod.stop();
+  });
+
+  it('requires valid admin key for writes while allowing reads', async () => {
+    const readRes = await request(app).get('/api/services');
+    expect(readRes.status).toBe(200);
+    expect(readRes.body.services).toEqual([]);
+
+    const noKeyRes = await request(app).post('/api/services').send({
+      name: 'Auth API',
+      url: 'https://example.com/health',
+      intervalSec: 30,
+      timeoutMs: 2000,
+    });
+    expect(noKeyRes.status).toBe(401);
+    expect(noKeyRes.body.error.code).toBe('UNAUTHORIZED');
+
+    const badKeyRes = await request(app)
+      .post('/api/services')
+      .set('x-admin-key', 'wrong-key')
+      .send({
+        name: 'Auth API',
+        url: 'https://example.com/health',
+        intervalSec: 30,
+        timeoutMs: 2000,
+      });
+    expect(badKeyRes.status).toBe(401);
+
+    const unconfiguredApp = createApp({ adminKey: undefined });
+    const unconfiguredRes = await request(unconfiguredApp)
+      .post('/api/services')
+      .set('x-admin-key', 'anything')
+      .send({});
+    expect(unconfiguredRes.status).toBe(503);
+    expect(unconfiguredRes.body.error.code).toBe('ADMIN_AUTH_UNCONFIGURED');
+  });
+
+  it('rejects timeoutMs >= intervalSec * 1000 on create and partial patch', async () => {
+    const invalidCreate = await request(app)
+      .post('/api/services')
+      .set('x-admin-key', ADMIN_KEY)
+      .send({
+        name: 'Billing API',
+        url: 'https://example.com/health',
+        intervalSec: 10,
+        timeoutMs: 10000,
+      });
+    expect(invalidCreate.status).toBe(400);
+    expect(invalidCreate.body.error.code).toBe('VALIDATION_ERROR');
+
+    const validCreate = await request(app)
+      .post('/api/services')
+      .set('x-admin-key', ADMIN_KEY)
+      .send({
+        name: 'Billing API',
+        url: 'https://example.com/health',
+        intervalSec: 30,
+        timeoutMs: 15000,
+      });
+    expect(validCreate.status).toBe(201);
+
+    const invalidPatch = await request(app)
+      .patch(`/api/services/${validCreate.body.service.id}`)
+      .set('x-admin-key', ADMIN_KEY)
+      .send({ intervalSec: 10 });
+    expect(invalidPatch.status).toBe(400);
+    expect(invalidPatch.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('rejects private/SSRF target URLs when ALLOW_PRIVATE_TARGETS is false', async () => {
+    const loopbackRes = await request(app)
+      .post('/api/services')
+      .set('x-admin-key', ADMIN_KEY)
+      .send({
+        name: 'Local SSRF',
+        url: 'http://127.0.0.1:4000/health',
+        intervalSec: 30,
+        timeoutMs: 2000,
+      });
+    expect(loopbackRes.status).toBe(400);
+    expect(loopbackRes.body.error.code).toBe('SSRF_BLOCKED');
+
+    const metadataRes = await request(app)
+      .post('/api/services')
+      .set('x-admin-key', ADMIN_KEY)
+      .send({
+        name: 'Metadata SSRF',
+        url: 'http://169.254.169.254/latest/meta-data',
+        intervalSec: 30,
+        timeoutMs: 2000,
+      });
+    expect(metadataRes.status).toBe(400);
+    expect(metadataRes.body.error.code).toBe('SSRF_BLOCKED');
+
+    const fileRes = await request(app).post('/api/services').set('x-admin-key', ADMIN_KEY).send({
+      name: 'File Scheme',
+      url: 'file:///etc/passwd',
+      intervalSec: 30,
+      timeoutMs: 2000,
+    });
+    expect(fileRes.status).toBe(400);
+    expect(fileRes.body.error.code).toBe('INVALID_URL');
+  });
+
+  it('supports create, get, patch, checks query, and cascade delete', async () => {
+    const createRes = await request(app).post('/api/services').set('x-admin-key', ADMIN_KEY).send({
+      name: 'Checkout API',
+      url: 'https://example.com/health',
+      intervalSec: 20,
+      timeoutMs: 2000,
+      expectedStatus: 200,
+    });
+    expect(createRes.status).toBe(201);
+    const serviceId = createRes.body.service.id;
+
+    const now = Date.now();
+    await Check.create([
+      {
+        serviceId,
+        at: new Date(now - 20_000),
+        ok: true,
+        statusCode: 200,
+        latencyMs: 42,
+        errorType: null,
+      },
+      {
+        serviceId,
+        at: new Date(now - 10_000),
+        ok: false,
+        statusCode: 500,
+        latencyMs: 18,
+        errorType: 'unexpected_status',
+      },
+    ]);
+
+    const checksRes = await request(app)
+      .get(`/api/services/${serviceId}/checks`)
+      .query({
+        from: new Date(now - 60_000).toISOString(),
+        to: new Date(now + 1000).toISOString(),
+      });
+    expect(checksRes.status).toBe(200);
+    expect(checksRes.body.checks).toHaveLength(2);
+    expect(checksRes.body.checks[0].ok).toBe(true);
+    expect(checksRes.body.checks[1].errorType).toBe('unexpected_status');
+
+    const invalidRange = await request(app)
+      .get(`/api/services/${serviceId}/checks`)
+      .query({
+        from: new Date(now + 10_000).toISOString(),
+        to: new Date(now).toISOString(),
+      });
+    expect(invalidRange.status).toBe(400);
+
+    const patchRes = await request(app)
+      .patch(`/api/services/${serviceId}`)
+      .set('x-admin-key', ADMIN_KEY)
+      .send({ name: 'Checkout V2', expectedStatus: 204 });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.service.name).toBe('Checkout V2');
+    expect(patchRes.body.service.expectedStatus).toBe(204);
+
+    const deleteRes = await request(app)
+      .delete(`/api/services/${serviceId}`)
+      .set('x-admin-key', ADMIN_KEY);
+    expect(deleteRes.status).toBe(204);
+
+    const afterDelete = await request(app).get(`/api/services/${serviceId}`);
+    expect(afterDelete.status).toBe(404);
+    expect(await Check.countDocuments({ serviceId })).toBe(0);
+  });
+
+  it('validates malformed ObjectIds cleanly', async () => {
+    const res = await request(app).get('/api/services/not-an-object-id');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_ID');
+  });
+});
