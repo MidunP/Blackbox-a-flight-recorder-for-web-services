@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { clearStoredAdminKey, getStoredAdminKey, setStoredAdminKey } from '../../api/adminKey.js';
-import { ApiError } from '../../api/client.js';
+import { getStoredAdminKey, setStoredAdminKey } from '../../api/adminKey.js';
 import {
   computeMedianLatency,
   computeUptimePercent,
   formatDuration,
   formatIncidentListDate,
+  formatIntervalReadable,
+  formatTimeoutReadable,
 } from '../../api/format.js';
 import { fetchIncidents } from '../../api/incidents.js';
 import {
@@ -24,162 +25,196 @@ import { LiveBanner } from '../../components/LiveBanner.jsx';
 import { ServiceForm } from '../../components/ServiceForm.jsx';
 import { ListSkeleton } from '../../components/Skeleton.jsx';
 import { StatusMark } from '../../components/StatusMark.jsx';
-import { updateHistory } from './liveHistory.js';
 import styles from './ServicePage.module.css';
 
-const RANGE_OPTIONS = [
-  { key: '1h', label: '1 h', ms: 60 * 60 * 1000 },
-  { key: '6h', label: '6 h', ms: 6 * 60 * 60 * 1000 },
-  { key: '24h', label: '24 h', ms: 24 * 60 * 60 * 1000 },
-  { key: '7d', label: '7 d', ms: 7 * 24 * 60 * 60 * 1000 },
+const RANGES = [
+  { key: '1h', label: '1 h', ms: 60 * 60_000 },
+  { key: '6h', label: '6 h', ms: 6 * 60 * 60_000 },
+  { key: '24h', label: '24 h', ms: 24 * 60 * 60_000 },
+  { key: '7d', label: '7 d', ms: 7 * 24 * 60 * 60_000 },
 ];
+
+function buildStateSentence(service, openIncident) {
+  if (!service) return '';
+  if (service.state === 'down') {
+    if (openIncident?.startedAt) {
+      return `${service.name} has been down for ${formatDuration(openIncident.startedAt)}.`;
+    }
+    return `${service.name} is down.`;
+  }
+  if (service.state === 'failing') {
+    return `${service.name} is failing checks. An incident opens after 3 consecutive failures.`;
+  }
+  if (service.state === 'healthy') {
+    return `${service.name} is operational — checking every ${formatIntervalReadable(
+      service.intervalSec,
+    )} expecting HTTP ${service.expectedStatus} (${formatTimeoutReadable(
+      service.timeoutMs,
+    )} timeout).`;
+  }
+  return `${service.name} is waiting for its first health check.`;
+}
 
 export function ServicePage() {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const [rangeKey, setRangeKey] = useState('1h');
-  const [rangeAnchorMs, setRangeAnchorMs] = useState(() => Date.now());
   const [service, setService] = useState(null);
   const [checks, setChecks] = useState([]);
   const [deploys, setDeploys] = useState([]);
   const [incidents, setIncidents] = useState([]);
+  const [rangeKey, setRangeKey] = useState('1h');
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [confirmName, setConfirmName] = useState('');
+
+  const [editing, setEditing] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(null);
   const [deleteAdminKey, setDeleteAdminKey] = useState(() => getStoredAdminKey());
-  const [deleteError, setDeleteError] = useState('');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  const showSkeleton = useDelayedLoading(loading, 300);
+  const showSkeleton = useDelayedLoading(loading);
 
-  const rangeMs = (RANGE_OPTIONS.find((r) => r.key === rangeKey) ?? RANGE_OPTIONS[0]).ms;
-  const activeRange = useMemo(() => {
-    const to = new Date(rangeAnchorMs);
-    const from = new Date(rangeAnchorMs - rangeMs);
-    return { from, to };
-  }, [rangeMs, rangeAnchorMs]);
+  const activeRangeConfig = useMemo(
+    () => RANGES.find((r) => r.key === rangeKey) ?? RANGES[0],
+    [rangeKey],
+  );
 
-  const loadData = useCallback(
-    async (signal, { background = false } = {}) => {
-      if (!background) {
-        setLoading(true);
-      }
-      setError(null);
+  const [windowAnchorMs, setWindowAnchorMs] = useState(() => Date.now());
+  const range = useMemo(
+    () => ({
+      from: new Date(windowAnchorMs - activeRangeConfig.ms),
+      to: new Date(windowAnchorMs),
+    }),
+    [windowAnchorMs, activeRangeConfig],
+  );
+
+  const loadServiceData = useCallback(
+    async (signal) => {
       try {
-        const to = new Date();
-        const from = new Date(to.getTime() - rangeMs);
-        setRangeAnchorMs(to.getTime());
-
-        const [svc, chk, dep, inc] = await Promise.all([
+        const now = Date.now();
+        const win = { from: new Date(now - activeRangeConfig.ms), to: new Date(now) };
+        const [svc, svcChecks, svcDeploys, svcIncidents] = await Promise.all([
           fetchService(id, signal),
-          fetchServiceChecks(id, { from, to }, signal),
-          fetchServiceDeploys(id, { from, to }, signal),
-          fetchIncidents({ serviceId: id, limit: 20 }, signal),
+          fetchServiceChecks(id, win, signal),
+          fetchServiceDeploys(id, win, signal),
+          fetchIncidents({ serviceId: id, limit: 25 }, signal),
         ]);
+        setWindowAnchorMs(now);
         setService(svc);
-        setChecks(chk);
-        setDeploys(dep);
-        setIncidents(inc);
+        setChecks(svcChecks);
+        setDeploys(svcDeploys);
+        setIncidents(svcIncidents);
+        setError(null);
       } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') {
-          return;
+        if (err.name !== 'AbortError') {
+          setError(err.message);
         }
-        setError(err instanceof Error ? err.message : 'Unable to load service');
       } finally {
-        if (!background) {
-          setLoading(false);
-        }
+        setLoading(false);
       }
     },
-    [id, rangeMs],
+    [id, activeRangeConfig],
   );
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadData(controller.signal);
+    setLoading(true);
+    loadServiceData(controller.signal);
     return () => controller.abort();
-  }, [loadData]);
+  }, [loadServiceData]);
 
-  const handleEvent = useCallback(
-    (eventName, payload) => {
-      if (!payload) return;
-      if (eventName === 'service.updated' && payload.service?.id === id) {
-        setService(payload.service);
-        return;
-      }
-      if (eventName === 'service.deleted' && payload.serviceId === id) {
+  const { connectionState } = useLiveEvents({
+    'check.completed': (evt) => {
+      if (evt.check?.serviceId !== id) return;
+      const now = Date.now();
+      setWindowAnchorMs(now);
+      setChecks((prev) => {
+        const next = [...prev, evt.check];
+        const cutoff = now - activeRangeConfig.ms;
+        return next.filter((c) => new Date(c.at).getTime() >= cutoff);
+      });
+      setService((prev) =>
+        prev
+          ? {
+              ...prev,
+              lastCheckedAt: evt.check.at,
+              lastLatencyMs: evt.check.ok ? evt.check.latencyMs : prev.lastLatencyMs,
+              lastErrorType: evt.check.ok ? null : evt.check.errorType,
+            }
+          : prev,
+      );
+    },
+    'service.updated': (evt) => {
+      if (evt.service?.id !== id) return;
+      setService(evt.service);
+    },
+    'deploy.recorded': (evt) => {
+      if (evt.deploy?.serviceId !== id) return;
+      setDeploys((prev) => [...prev, evt.deploy]);
+    },
+    'incident.opened': (evt) => {
+      if (evt.incident?.serviceId !== id) return;
+      loadServiceData();
+    },
+    'incident.resolved': (evt) => {
+      if (evt.incident?.serviceId !== id) return;
+      loadServiceData();
+    },
+    'service.deleted': (evt) => {
+      if (evt.serviceId === id) {
         navigate('/');
-        return;
-      }
-      const check =
-        eventName === 'check.recorded' && payload.service?.id === id ? payload.check : null;
-      const deploy =
-        eventName === 'deploy.recorded' && payload.deploy?.serviceId === id ? payload.deploy : null;
-      if (check || deploy) {
-        if (check) setService(payload.service);
-        const now = Date.now();
-        setRangeAnchorMs(now);
-        setChecks((prev) => updateHistory(prev, check, 'at', now - rangeMs, now));
-        setDeploys((prev) => updateHistory(prev, deploy, 'deployedAt', now - rangeMs, now));
-        return;
-      }
-      if (
-        (eventName === 'incident.opened' || eventName === 'incident.resolved') &&
-        payload.incident?.serviceId === id
-      ) {
-        setIncidents((prev) => {
-          const rest = prev.filter((item) => item.id !== payload.incident.id);
-          return [payload.incident, ...rest];
-        });
       }
     },
-    [id, navigate, rangeMs],
-  );
-
-  const connectionState = useLiveEvents({
-    onEvent: handleEvent,
-    onReconnect: () => void loadData(undefined, { background: true }),
   });
 
-  async function handleSaveSettings(payload, adminKey) {
+  async function handleSaveEdit(payload, adminKey) {
     const updated = await updateService(id, payload, adminKey);
     setService(updated);
     setDeleteAdminKey(adminKey);
+    setEditing(false);
+    setSavedNotice('Monitoring settings saved.');
   }
 
   async function handleDelete(event) {
     event.preventDefault();
-    setDeleteError('');
-    const key = deleteAdminKey.trim() || getStoredAdminKey().trim();
-    if (!key) {
-      setDeleteError('Enter the admin key before deleting.');
+    if (!confirmingDelete) {
+      setConfirmingDelete(true);
+      setDeleteError(null);
+      return;
+    }
+
+    const trimmedKey = deleteAdminKey.trim();
+    if (!trimmedKey) {
+      setDeleteError('Enter your admin key to delete this service.');
       return;
     }
 
     setDeleting(true);
+    setDeleteError(null);
+    setStoredAdminKey(trimmedKey);
     try {
-      setStoredAdminKey(key);
-      await deleteService(id, key);
+      await deleteService(id, trimmedKey);
       navigate('/');
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        clearStoredAdminKey();
-        setDeleteError('Admin key was rejected. Check and retry.');
-      } else {
-        setDeleteError(err instanceof Error ? err.message : 'Unable to delete service.');
-      }
+      setDeleteError(err.message || 'Could not delete service.');
+    } finally {
       setDeleting(false);
     }
   }
 
-  const uptime = computeUptimePercent(checks);
-  const medianLatency = computeMedianLatency(checks);
+  const openIncident = useMemo(
+    () => incidents.find((inc) => inc.status === 'open') ?? null,
+    [incidents],
+  );
+  const uptime = useMemo(() => computeUptimePercent(checks), [checks]);
+  const median = useMemo(() => computeMedianLatency(checks), [checks]);
 
   return (
     <>
       <AppHeader connectionState={connectionState} />
-
       <main className={styles.page}>
         <Link to="/" className={styles.backLink}>
           ‹ All services
@@ -187,12 +222,20 @@ export function ServicePage() {
 
         <LiveBanner connectionState={connectionState} />
 
-        {showSkeleton && <ListSkeleton rows={4} />}
+        {showSkeleton && <ListSkeleton rows={3} />}
 
         {!loading && error && (
-          <section className={styles.panel} role="alert">
-            <p className={styles.errorText}>Couldn&apos;t load service. {error}</p>
-            <button type="button" className={styles.retryButton} onClick={() => void loadData()}>
+          <section className={styles.errorBox} role="alert">
+            <h1>Could not load service</h1>
+            <p>{error}</p>
+            <button
+              type="button"
+              className={styles.retryBtn}
+              onClick={() => {
+                setLoading(true);
+                loadServiceData();
+              }}
+            >
               Try again
             </button>
           </section>
@@ -201,136 +244,178 @@ export function ServicePage() {
         {!loading && !error && service && (
           <>
             <header className={styles.header}>
-              <div className={styles.headerText}>
-                <h1 className={styles.title} title={service.name}>
-                  {service.name}
-                </h1>
-                <div className={styles.metaStrip}>
-                  <span className={styles.urlText} title={service.url}>
-                    {service.url}
-                  </span>
-                  <span className={styles.configTag}>Every {service.intervalSec} s</span>
-                  <span className={styles.configTag}>Timeout {service.timeoutMs} ms</span>
-                  <span className={styles.configTag}>Expect {service.expectedStatus}</span>
+              <div className={styles.headerMain}>
+                <div className={styles.metaRow}>
+                  <StatusMark state={service.state} />
+                  <span className={styles.urlText}>{service.url}</span>
                 </div>
+
+                <h1 className={`${styles.title} displayHeading`}>{service.name}</h1>
+
+                <p className={styles.stateSentence}>{buildStateSentence(service, openIncident)}</p>
               </div>
-              <StatusMark state={service.state} pill />
+
+              <button
+                type="button"
+                className={`${styles.editButton} ${editing ? styles.editButtonActive : ''}`}
+                aria-expanded={editing}
+                onClick={() => {
+                  setEditing((v) => !v);
+                  setConfirmingDelete(false);
+                  setSavedNotice(null);
+                }}
+              >
+                {editing ? 'Done editing' : 'Edit service'}
+              </button>
             </header>
 
-            <div className={styles.rangeBar} role="group" aria-label="Time range">
-              {RANGE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  className={`${styles.rangeButton} ${rangeKey === opt.key ? styles.rangeActive : ''}`}
-                  aria-pressed={rangeKey === opt.key}
-                  onClick={() => setRangeKey(opt.key)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            {savedNotice && !editing && (
+              <p className={styles.savedNotice} role="status">
+                {savedNotice}
+              </p>
+            )}
 
-            <section className={styles.panel} aria-label="Service metrics and latency">
-              <div className={styles.metricsRow}>
-                <div>
-                  <span className={styles.metricLabel}>Uptime</span>
-                  <span className={`${styles.metricValue} tabular`}>{uptime ?? '—'}</span>
+            {editing && (
+              <section className={styles.editDrawer} aria-label="Edit service settings">
+                <ServiceForm
+                  key={service.id}
+                  mode="edit"
+                  initialValues={service}
+                  submitLabel="Save changes"
+                  onCancel={() => {
+                    setEditing(false);
+                    setConfirmingDelete(false);
+                  }}
+                  onSubmit={handleSaveEdit}
+                />
+
+                <div className={styles.deletePanel}>
+                  <h2 className={styles.deleteHeading}>Delete service</h2>
+                  <p className={styles.deleteCopy}>
+                    Stops scheduled health checks and permanently removes checks, deploys, and
+                    incidents for {service.name}.
+                  </p>
+                  <form className={styles.deleteForm} onSubmit={handleDelete} noValidate>
+                    {confirmingDelete && (
+                      <div className={styles.deleteInputRow}>
+                        <input
+                          type="password"
+                          className={styles.deleteInput}
+                          placeholder="Admin key to confirm deletion"
+                          aria-label="Admin key to delete service"
+                          value={deleteAdminKey}
+                          onChange={(e) => {
+                            setDeleteAdminKey(e.target.value);
+                            setDeleteError(null);
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className={styles.deleteCancel}
+                          onClick={() => {
+                            setConfirmingDelete(false);
+                            setDeleteError(null);
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                    {deleteError && (
+                      <p className={styles.errorText} role="alert">
+                        {deleteError}
+                      </p>
+                    )}
+                    <div>
+                      <button
+                        type="submit"
+                        className={`${styles.deleteBtn} ${
+                          confirmingDelete ? styles.deleteBtnConfirm : ''
+                        }`}
+                        disabled={deleting}
+                      >
+                        {deleting
+                          ? 'Deleting…'
+                          : confirmingDelete
+                            ? `Confirm delete ${service.name}`
+                            : 'Delete service'}
+                      </button>
+                    </div>
+                  </form>
                 </div>
-                <div>
-                  <span className={styles.metricLabel}>Median latency</span>
-                  <span className={`${styles.metricValue} tabular`}>
-                    {medianLatency !== null ? `${medianLatency} ms` : '—'}
+              </section>
+            )}
+
+            <section className={styles.chartPanel} aria-label="Latency history">
+              <div className={styles.chartToolbar}>
+                <p className={styles.metricsLine}>
+                  <span>
+                    Uptime <span className={styles.metricValue}>{uptime ?? '—'}</span>
                   </span>
-                </div>
-                <div>
-                  <span className={styles.metricLabel}>Checks</span>
-                  <span className={`${styles.metricValue} tabular`}>{checks.length}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    Median latency{' '}
+                    <span className={styles.metricValue}>
+                      {median !== null ? `${median} ms` : '—'}
+                    </span>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    <span className={styles.metricValue}>{checks.length}</span> checks
+                  </span>
+                </p>
+
+                <div className={styles.rangeGroup} role="group" aria-label="Time range">
+                  {RANGES.map((r) => (
+                    <button
+                      key={r.key}
+                      type="button"
+                      className={`${styles.rangeBtn} ${
+                        rangeKey === r.key ? styles.rangeBtnActive : ''
+                      }`}
+                      aria-pressed={rangeKey === r.key}
+                      onClick={() => setRangeKey(r.key)}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              <LatencyChart checks={checks} deploys={deploys} range={activeRange} />
+              <LatencyChart checks={checks} deploys={deploys} range={range} />
             </section>
 
-            <h2 className={styles.sectionHeading}>Incidents</h2>
-            <section className={styles.listGroup}>
-              {incidents.length === 0 ? (
-                <p className={styles.emptyText}>No incidents recorded for this service.</p>
-              ) : (
-                incidents.map((inc) => (
-                  <Link key={inc.id} to={`/incidents/${inc.id}`} className={styles.incidentRow}>
-                    <span className="tabular">
-                      {formatIncidentListDate(inc.startedAt)} · {inc.firstError}
-                    </span>
-                    <span
-                      className={`${
-                        inc.status === 'open' ? styles.openBadge : styles.resolvedBadge
-                      } tabular`}
-                    >
-                      {inc.status === 'open'
-                        ? 'ongoing ›'
-                        : `resolved · ${formatDuration(inc.startedAt, inc.resolvedAt)} ›`}
-                    </span>
-                  </Link>
-                ))
-              )}
+            <section aria-label="Service incidents">
+              <h2 className={styles.sectionTitle}>Incidents</h2>
+              <div className={styles.panel}>
+                {incidents.length === 0 ? (
+                  <p className={styles.emptyPanel}>No incidents recorded for this service.</p>
+                ) : (
+                  <ul className={styles.incidentList}>
+                    {incidents.map((inc) => (
+                      <li key={inc.id} className={styles.incidentRow}>
+                        <span className={styles.incidentDate}>
+                          {formatIncidentListDate(inc.startedAt)}
+                        </span>
+                        <span className={styles.incidentReason}>
+                          {inc.firstError || 'Health check failure'}
+                        </span>
+                        <span
+                          className={`${styles.incidentStatus} ${
+                            inc.status === 'open' ? styles.incidentOngoing : ''
+                          }`}
+                        >
+                          {inc.status === 'open'
+                            ? 'ongoing'
+                            : formatDuration(inc.startedAt, inc.resolvedAt)}
+                        </span>
+                        <Link to={`/incidents/${inc.id}`}>Replay</Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </section>
-
-            <h2 className={styles.sectionHeading}>Settings</h2>
-            <section className={styles.formPanel}>
-              <ServiceForm
-                key={service.id}
-                mode="edit"
-                initialValues={service}
-                submitLabel="Save changes"
-                onSubmit={handleSaveSettings}
-              />
-            </section>
-
-            <h2 className={styles.sectionHeading}>Delete service</h2>
-            <form className={styles.deletePanel} onSubmit={handleDelete}>
-              <p className={styles.deleteCopy}>
-                Type <strong>{service.name}</strong> to remove this service and its check history.
-              </p>
-              <label htmlFor="confirm-delete-name" className="sr-only">
-                Confirm service name
-              </label>
-              <input
-                id="confirm-delete-name"
-                type="text"
-                className={styles.deleteInput}
-                value={confirmName}
-                onChange={(e) => setConfirmName(e.target.value)}
-                placeholder={service.name}
-              />
-              {!getStoredAdminKey() && (
-                <>
-                  <label htmlFor="delete-admin-key" className="sr-only">
-                    Admin key
-                  </label>
-                  <input
-                    id="delete-admin-key"
-                    type="password"
-                    className={styles.deleteInput}
-                    value={deleteAdminKey}
-                    onChange={(e) => setDeleteAdminKey(e.target.value)}
-                    placeholder="Admin key"
-                  />
-                </>
-              )}
-              {deleteError && (
-                <p className={styles.errorText} role="alert">
-                  {deleteError}
-                </p>
-              )}
-              <button
-                type="submit"
-                className={styles.deleteButton}
-                disabled={deleting || confirmName !== service.name}
-              >
-                {deleting ? 'Deleting…' : 'Delete service'}
-              </button>
-            </form>
           </>
         )}
       </main>

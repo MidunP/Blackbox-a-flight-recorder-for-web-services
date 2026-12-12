@@ -83,6 +83,43 @@ export function buildMonitoringSummary({ intervalSec, timeoutMs, expectedStatus 
 }
 
 /**
+ * Formats a plain concise monitoring summary for side-by-side configuration review.
+ * @param {{ intervalSec: number, timeoutMs: number, expectedStatus: number }} config
+ * @returns {{ headline: string, detail: string }}
+ */
+export function buildShortScheduleSummary({ intervalSec, timeoutMs, expectedStatus }) {
+  const validInterval = Number.isInteger(intervalSec) && intervalSec >= 10 && intervalSec <= 3600;
+  const intervalShort = validInterval
+    ? intervalSec >= 60 && intervalSec % 60 === 0
+      ? `${intervalSec / 60} min`
+      : `${intervalSec} s`
+    : 'your interval';
+
+  const openWindowSec = validInterval ? intervalSec * FAILURES_TO_OPEN_INCIDENT : null;
+  const openWindowText =
+    openWindowSec === null
+      ? `${FAILURES_TO_OPEN_INCIDENT} consecutive failures`
+      : openWindowSec >= 60 && openWindowSec % 60 === 0
+        ? `about ${openWindowSec / 60} min of failures`
+        : `about ${openWindowSec} s of failures`;
+
+  const timeoutValid =
+    Number.isInteger(timeoutMs) &&
+    timeoutMs >= 100 &&
+    (!validInterval || timeoutMs < intervalSec * 1000);
+  const statusValid =
+    Number.isInteger(expectedStatus) && expectedStatus >= 100 && expectedStatus <= 599;
+
+  const statusPart = statusValid ? ` expecting HTTP ${expectedStatus}` : '';
+  const timeoutPart = timeoutValid ? `${formatTimeoutReadable(timeoutMs)}` : 'valid timeout';
+
+  return {
+    headline: `Checks every ${intervalShort}${statusPart}. An incident opens after ${openWindowText}.`,
+    detail: `Times out at ${timeoutPart} per probe, opens one incident after ${FAILURES_TO_OPEN_INCIDENT} consecutive failures, and resolves after ${SUCCESSES_TO_RESOLVE_INCIDENT} consecutive passing checks.`,
+  };
+}
+
+/**
  * Formats a compact relative timestamp such as "checked 6s ago".
  * @param {string | Date | null | undefined} dateValue
  * @param {number} [nowMs]

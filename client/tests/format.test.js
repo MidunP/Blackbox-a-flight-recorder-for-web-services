@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildMonitoringSummary,
+  buildShortScheduleSummary,
   computeMedianLatency,
   computeUptimePercent,
   formatBeforeFailureOffset,
@@ -110,5 +111,16 @@ describe('client format and validation helpers', () => {
     expect(summary).toContain('0.5 s timeout');
     expect(summary).toContain('3 consecutive failures');
     expect(summary).toContain('2 consecutive successful checks');
+
+    const shortSummary = buildShortScheduleSummary({
+      intervalSec: 30,
+      timeoutMs: 3000,
+      expectedStatus: 200,
+    });
+    expect(shortSummary.headline).toBe(
+      'Checks every 30 s expecting HTTP 200. An incident opens after about 90 s of failures.',
+    );
+    expect(shortSummary.detail).toContain('3 consecutive failures');
+    expect(shortSummary.detail).toContain('2 consecutive passing checks');
   });
 });

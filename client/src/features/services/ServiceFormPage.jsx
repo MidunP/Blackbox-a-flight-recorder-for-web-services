@@ -19,21 +19,8 @@ export function ServiceFormPage() {
         <Link to="/" className={styles.backLink}>
           ‹ All services
         </Link>
-        <header className={styles.header}>
-          <h1 className={styles.title}>Add service</h1>
-          <p className={styles.lead}>
-            Blackbox runs scheduled HTTP GET checks, measures response latency, and correlates
-            deploys with outages.
-          </p>
-        </header>
-        <section className={styles.panel}>
-          <ServiceForm
-            mode="create"
-            submitLabel="Start monitoring"
-            onSubmit={handleCreate}
-            onCancel={() => navigate('/')}
-          />
-        </section>
+        <h1 className={`${styles.title} displayHeading`}>Add service</h1>
+        <ServiceForm mode="create" submitLabel="Start monitoring" onSubmit={handleCreate} />
       </main>
     </>
   );

@@ -1,263 +1,373 @@
 .page {
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-4) var(--page-gutter) var(--space-6);
+  padding: var(--space-3) var(--page-gutter) var(--space-6);
 }
 
 .backLink {
   display: inline-block;
   margin-bottom: var(--space-2);
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: none;
+  font-size: var(--text-15);
+  color: var(--text);
 }
 
 .header {
+  margin: 0 0 var(--space-4);
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-4);
 }
 
-.headerText {
+.headerMain {
   min-width: 0;
-  flex: 1 1 280px;
+  flex: 1 1 420px;
+  display: grid;
+  gap: 8px;
 }
 
-.title {
-  margin: 0;
-  font-size: var(--text-title-size);
-  line-height: var(--text-title-line);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.metaStrip {
-  margin-top: var(--space-1);
+.metaRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  color: var(--text-secondary);
-  font-size: var(--text-secondary-size);
-  line-height: var(--text-secondary-line);
+  gap: 10px 14px;
+  font-size: var(--text-13);
 }
 
 .urlText {
   font-family: var(--font-mono);
+  color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 
-.configTag {
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--separator);
-  background-color: var(--surface);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.rangeBar {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-control);
-  background-color: var(--surface-inset);
-  margin-bottom: var(--space-3);
-}
-
-.rangeButton {
-  padding: 6px 12px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--text-secondary-size);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color var(--duration-interaction) var(--ease-out),
-    color var(--duration-interaction) var(--ease-out),
-    border-color var(--duration-interaction) var(--ease-out);
-}
-
-.rangeButton:hover:not(.rangeActive) {
-  color: var(--text);
-  background-color: var(--surface-hover);
-}
-
-.rangeActive {
-  background-color: var(--surface);
-  color: var(--accent);
-  border-color: var(--accent);
-  box-shadow: var(--shadow-segment);
-}
-
-.panel {
-  background-color: var(--surface);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-group);
-  box-shadow: var(--shadow-surface);
-  padding: var(--space-3);
-}
-
-.formPanel {
-  max-width: 680px;
-  background-color: var(--surface);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-group);
-  box-shadow: var(--shadow-surface);
-  overflow: hidden;
-}
-
-.metricsRow {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
-  padding-bottom: var(--space-3);
-  margin-bottom: var(--space-3);
-  border-bottom: 1px solid var(--separator);
-}
-
-.metricLabel {
-  display: block;
-  color: var(--text-secondary);
-  font-size: var(--text-secondary-size);
-  line-height: var(--text-secondary-line);
-}
-
-.metricValue {
-  display: block;
-  font-size: var(--text-title-size);
-  line-height: var(--text-title-line);
-  font-weight: 600;
-}
-
-.sectionHeading {
-  margin: var(--space-5) 0 var(--space-2);
-  font-size: var(--text-section-size);
-  line-height: var(--text-section-line);
-  font-weight: 600;
-}
-
-.listGroup {
-  background-color: var(--surface);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-group);
-  box-shadow: var(--shadow-surface);
-  overflow: hidden;
-}
-
-.incidentRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  text-decoration: none;
-  border-bottom: 1px solid var(--separator);
-  transition: background-color var(--duration-interaction) var(--ease-out);
-}
-
-.incidentRow:last-child {
-  border-bottom: none;
-}
-
-.incidentRow:hover {
-  background-color: var(--surface-hover);
-}
-
-.emptyText {
+.title {
   margin: 0;
-  padding: var(--space-3);
+  font-size: var(--text-40);
+  line-height: var(--line-40);
+  font-weight: 600;
+  font-stretch: 85%;
+  letter-spacing: -0.025em;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.stateSentence {
+  margin: 0;
+  font-size: var(--text-15);
+  line-height: var(--line-15);
   color: var(--text-secondary);
-  font-size: var(--text-secondary-size);
+}
+
+.editButton {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-13);
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.editButton:hover {
+  background: var(--surface-subtle);
+}
+
+.editButtonActive {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+.editButtonActive:hover {
+  background: var(--text);
+}
+
+.savedNotice {
+  margin: 0 0 var(--space-4);
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: var(--text-13);
+  color: var(--text);
+}
+
+.editDrawer {
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  gap: var(--space-4);
 }
 
 .deletePanel {
-  background-color: var(--surface);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-group);
-  box-shadow: var(--shadow-surface);
-  padding: var(--space-3);
+  max-width: 520px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: 18px 24px;
   display: grid;
-  gap: var(--space-3);
+  gap: 12px;
+}
+
+.deleteHeading {
+  margin: 0;
+  font-size: var(--text-15);
+  font-weight: 500;
+  color: var(--text);
 }
 
 .deleteCopy {
   margin: 0;
+  font-size: var(--text-13);
+  line-height: var(--line-13);
   color: var(--text-secondary);
-  font-size: var(--text-secondary-size);
+}
+
+.deleteForm {
+  display: grid;
+  gap: 10px;
+}
+
+.deleteInputRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .deleteInput {
-  width: 100%;
-  max-width: 340px;
-  padding: 10px 12px;
-  border: 1px solid var(--separator);
+  flex: 1 1 200px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
-  background-color: var(--bg);
+  background: var(--bg);
   color: var(--text);
-  font: inherit;
+  font-family: var(--font-mono);
+  font-size: var(--text-13);
 }
 
-.deleteButton {
-  justify-self: start;
-  padding: 10px 18px;
+.deleteBtn {
+  height: 36px;
+  padding: 0 14px;
   border: 1px solid var(--down);
   border-radius: var(--radius-control);
-  background-color: var(--down);
-  color: #ffffff;
-  font: inherit;
-  font-weight: 600;
+  background: transparent;
+  color: var(--down);
+  font-size: var(--text-13);
+  font-weight: 500;
   cursor: pointer;
 }
 
-.deleteButton:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+.deleteBtn:hover:not(:disabled) {
+  background: var(--down-bg);
+}
+
+.deleteBtnConfirm {
+  background: var(--down);
+  color: #ffffff;
+}
+
+.deleteBtnConfirm:hover:not(:disabled) {
+  background: var(--down);
+  opacity: 0.92;
+}
+
+.deleteCancel {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-13);
+  cursor: pointer;
 }
 
 .errorText {
   margin: 0;
+  font-size: var(--text-13);
   color: var(--down);
-  font-size: var(--text-secondary-size);
 }
 
-.retryButton {
-  padding: 10px 16px;
-  border: none;
+.chartPanel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: var(--space-3);
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+@media (min-width: 640px) {
+  .chartPanel {
+    padding: var(--space-4);
+  }
+}
+
+.chartToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.metricsLine {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: var(--text-13);
+  line-height: var(--line-13);
+  color: var(--text-secondary);
+}
+
+.metricValue {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.rangeGroup {
+  display: inline-flex;
+  border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background-color: var(--accent);
-  color: var(--accent-text);
-  font: inherit;
-  font-weight: 600;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.rangeBtn {
+  height: 32px;
+  padding: 0 11px;
+  border: none;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
 }
 
-.openBadge {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background-color: var(--down-bg);
-  color: var(--down);
-  font-weight: 600;
-  font-size: 12px;
+.rangeBtn:last-child {
+  border-right: none;
 }
 
-.resolvedBadge {
-  color: var(--text-secondary);
-  font-size: var(--text-secondary-size);
+.rangeBtn:hover {
+  color: var(--text);
+  background: var(--surface);
 }
 
-@media (max-width: 560px) {
-  .metricsRow {
-    grid-template-columns: 1fr;
-    gap: var(--space-2);
+.rangeBtnActive {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.rangeBtnActive:hover {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.sectionTitle {
+  margin: 0 0 10px;
+  font-size: var(--text-18);
+  line-height: var(--line-18);
+  font-weight: 500;
+  color: var(--text);
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+
+.incidentList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.incidentRow {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 8px 16px;
+  padding: 13px 18px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-15);
+}
+
+.incidentRow:first-child {
+  border-top: none;
+}
+
+@media (max-width: 639px) {
+  .incidentRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 12px 14px;
+    gap: 4px 12px;
   }
+}
+
+.incidentDate {
+  font-family: var(--font-mono);
+  font-size: var(--text-13);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.incidentReason {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.incidentStatus {
+  font-family: var(--font-mono);
+  font-size: var(--text-13);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.incidentOngoing {
+  color: var(--down);
+  font-weight: 500;
+}
+
+.emptyPanel {
+  padding: 18px;
+  font-size: var(--text-15);
+  color: var(--text-secondary);
+}
+
+.errorBox {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: var(--space-4);
+  display: grid;
+  gap: 10px;
+}
+
+.retryBtn {
+  justify-self: start;
+  padding: 7px 14px;
+  border: 1px solid var(--text);
+  border-radius: var(--radius-control);
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-13);
+  font-weight: 500;
+  cursor: pointer;
 }
