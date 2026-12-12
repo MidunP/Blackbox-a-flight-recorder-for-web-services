@@ -6,7 +6,10 @@ import { Deploy } from '../models/Deploy.js';
 import { Incident } from '../models/Incident.js';
 import { Service } from '../models/Service.js';
 
+import { serializeDeploy } from './deploysService.js';
+
 const DEFAULT_CHECK_WINDOW_MS = 24 * 60 * 60 * 1000;
+const OVERVIEW_SPARKLINE_LIMIT = 20;
 const STATE_SORT_ORDER = { down: 0, failing: 1, unknown: 2, healthy: 3 };
 
 export const createServiceSchema = z
@@ -97,7 +100,46 @@ export async function listServices() {
     }
     return a.name.localeCompare(b.name);
   });
-  return docs.map(serializeService);
+
+  if (docs.length === 0) {
+    return [];
+  }
+
+  const serviceIds = docs.map((doc) => doc._id);
+  const recentRaw = await Check.aggregate([
+    { $match: { serviceId: { $in: serviceIds } } },
+    { $sort: { at: -1 } },
+    {
+      $group: {
+        _id: '$serviceId',
+        checks: {
+          $push: {
+            id: { $toString: '$_id' },
+            serviceId: { $toString: '$serviceId' },
+            at: '$at',
+            ok: '$ok',
+            statusCode: '$statusCode',
+            latencyMs: '$latencyMs',
+            errorType: '$errorType',
+          },
+        },
+      },
+    },
+    {
+      $project: {
+        checks: { $slice: ['$checks', OVERVIEW_SPARKLINE_LIMIT] },
+      },
+    },
+  ]);
+
+  const checksByService = new Map(
+    recentRaw.map((entry) => [String(entry._id), entry.checks.reverse()]),
+  );
+
+  return docs.map((doc) => ({
+    ...serializeService(doc),
+    recentChecks: checksByService.get(String(doc._id)) ?? [],
+  }));
 }
 
 /**
@@ -178,6 +220,20 @@ export async function deleteService(id) {
 }
 
 /**
+ * Resolves [from, to] query bounds, defaulting to the trailing 24 hours.
+ * @param {{ from?: Date, to?: Date }} query
+ * @returns {{ from: Date, to: Date }}
+ */
+function resolveTimeRange(query) {
+  const to = query.to ?? new Date();
+  const from = query.from ?? new Date(to.getTime() - DEFAULT_CHECK_WINDOW_MS);
+  if (from.getTime() > to.getTime()) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'from must be before or equal to to');
+  }
+  return { from, to };
+}
+
+/**
  * Queries checks for a service within [from, to], defaulting to the last 24 hours.
  * @param {string} id
  * @param {{ from?: Date, to?: Date }} query
@@ -188,12 +244,7 @@ export async function listServiceChecks(id, query) {
     throw new AppError(404, 'SERVICE_NOT_FOUND', 'Service not found');
   }
 
-  const to = query.to ?? new Date();
-  const from = query.from ?? new Date(to.getTime() - DEFAULT_CHECK_WINDOW_MS);
-  if (from.getTime() > to.getTime()) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'from must be before or equal to to');
-  }
-
+  const { from, to } = resolveTimeRange(query);
   const docs = await Check.find({
     serviceId: id,
     at: { $gte: from, $lte: to },
@@ -202,4 +253,26 @@ export async function listServiceChecks(id, query) {
     .lean();
 
   return docs.map(serializeCheck);
+}
+
+/**
+ * Queries deploys for a service within [from, to], sorted ascending by deployedAt.
+ * @param {string} id
+ * @param {{ from?: Date, to?: Date }} query
+ */
+export async function listServiceDeploys(id, query) {
+  const exists = await Service.exists({ _id: id });
+  if (!exists) {
+    throw new AppError(404, 'SERVICE_NOT_FOUND', 'Service not found');
+  }
+
+  const { from, to } = resolveTimeRange(query);
+  const docs = await Deploy.find({
+    serviceId: id,
+    deployedAt: { $gte: from, $lte: to },
+  })
+    .sort({ deployedAt: 1 })
+    .lean();
+
+  return docs.map(serializeDeploy);
 }

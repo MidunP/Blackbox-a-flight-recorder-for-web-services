@@ -4,6 +4,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../src/app.js';
 import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
 import { Check } from '../src/models/Check.js';
+import { Deploy } from '../src/models/Deploy.js';
 import { Service } from '../src/models/Service.js';
 
 const ADMIN_KEY = 'test-admin-secret';
@@ -24,7 +25,7 @@ describe('Services API', () => {
   });
 
   beforeEach(async () => {
-    await Promise.all([Service.deleteMany({}), Check.deleteMany({})]);
+    await Promise.all([Service.deleteMany({}), Check.deleteMany({}), Deploy.deleteMany({})]);
   });
 
   afterAll(async () => {
@@ -174,6 +175,29 @@ describe('Services API', () => {
     expect(checksRes.body.checks).toHaveLength(2);
     expect(checksRes.body.checks[0].ok).toBe(true);
     expect(checksRes.body.checks[1].errorType).toBe('unexpected_status');
+
+    await Deploy.create({
+      serviceId,
+      commitSha: 'abc1234',
+      message: 'deploy test',
+      author: 'Dev',
+      deployedAt: new Date(now - 15_000),
+    });
+
+    const deploysRes = await request(app)
+      .get(`/api/services/${serviceId}/deploys`)
+      .query({
+        from: new Date(now - 60_000).toISOString(),
+        to: new Date(now + 1000).toISOString(),
+      });
+    expect(deploysRes.status).toBe(200);
+    expect(deploysRes.body.deploys).toHaveLength(1);
+    expect(deploysRes.body.deploys[0].commitSha).toBe('abc1234');
+
+    const listRes = await request(app).get('/api/services');
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.services[0].recentChecks).toHaveLength(2);
+    expect(listRes.body.services[0].recentChecks[0].ok).toBe(true);
 
     const invalidRange = await request(app)
       .get(`/api/services/${serviceId}/checks`)

@@ -3,6 +3,7 @@ import {
   deleteService,
   getServiceById,
   listServiceChecks,
+  listServiceDeploys,
   listServices,
   updateService,
 } from '../services/servicesService.js';
@@ -46,6 +47,11 @@ export function createServicesController(options = {}) {
     async listChecks(req, res) {
       const checks = await listServiceChecks(req.params.id, req.validatedQuery);
       res.json({ checks });
+    },
+
+    async listDeploys(req, res) {
+      const deploys = await listServiceDeploys(req.params.id, req.validatedQuery);
+      res.json({ deploys });
     },
   };
 }

@@ -37,5 +37,12 @@ export function createServicesRouter(options = {}) {
     controller.listChecks,
   );
 
+  router.get(
+    '/:id/deploys',
+    validateObjectIdParam('id'),
+    validateQuery(checksQuerySchema),
+    controller.listDeploys,
+  );
+
   return router;
 }
