@@ -7,3 +7,4 @@ export const incidentsRouter = Router();
 
 incidentsRouter.get('/', validateQuery(listIncidentsQuerySchema), incidentsController.list);
 incidentsRouter.get('/:id', validateObjectIdParam('id'), incidentsController.getById);
+incidentsRouter.get('/:id/replay', validateObjectIdParam('id'), incidentsController.replay);
