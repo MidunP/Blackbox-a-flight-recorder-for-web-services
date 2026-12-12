@@ -1,0 +1,151 @@
+.wrapper {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 30px;
+  border-bottom: 1px solid var(--separator-strong);
+  background-color: var(--surface-subtle);
+  border-radius: 3px 3px 0 0;
+}
+
+.trackLarge {
+  height: 56px;
+}
+
+.guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background-color: var(--separator);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.tick {
+  position: absolute;
+  bottom: 0;
+  width: 3px;
+  transform: translateX(-50%);
+  border-radius: 1px 1px 0 0;
+  pointer-events: auto;
+}
+
+.tickHovered {
+  outline: 1.5px solid var(--text);
+  outline-offset: 1px;
+  z-index: 2;
+}
+
+.tickOk {
+  background-color: var(--ok);
+}
+
+.tickDown {
+  width: 4px;
+  background-color: var(--down);
+  border-radius: 1px 1px 0 0;
+}
+
+.hoverLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  transform: translateX(-50%);
+  background-color: var(--text);
+  opacity: 0.45;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.tickNew {
+  animation: tickSlideIn var(--duration-tick) var(--ease-out);
+}
+
+@keyframes tickSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-50% + 10px));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
+
+.deployButton {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.deployTip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--separator-strong);
+  background-color: var(--text);
+  color: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.deployButton:hover .deployTip,
+.deployButton:focus .deployTip,
+.deployButton:focus-visible .deployTip {
+  opacity: 1;
+}
+
+.deployTipLeft {
+  left: 0;
+  transform: none;
+}
+
+.deployTipRight {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.playhead {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  transform: translateX(-50%);
+  background-color: var(--recorder);
+  z-index: 4;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tickNew {
+    animation: none;
+  }
+}

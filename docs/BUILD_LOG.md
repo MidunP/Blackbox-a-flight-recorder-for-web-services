@@ -162,3 +162,19 @@ Work completed:
   - `npm run lint`, `npm run format:check`, and `npm run build` clean.
   - Headless Chrome CDP verification (`verify-service-form-e2e.mjs`, `verify-ui-upgrade.mjs`, `verify-phase5-replay.mjs`, `capture-form-shots.mjs`, `capture-screenshots.mjs`): verified untouched initial state, focus-first-error, live cross-field interval/timeout bounds, `401` key rejection + value preservation, double-submit deduplication (`1` service created), live SSE check firing mid-edit on Settings without clearing dirty input, custom preset reload (`20 s` / `201`), chart keyboard pin/unpin, zero horizontal overflow across `375 px`, `768 px`, `640 px` (`200%` zoom), and `1280 px` desktop in both light and dark modes with `0` browser exceptions.
   - Refreshed `docs/screenshots/{overview,service,incident-replay}.png` and compared before/after captures of Add Service and Settings screens.
+
+## 2026-12-12 — Flight-Recorder UI Redesign (`redesign` branch, Steps 1–2 Pause Checkpoint)
+
+Work completed on branch `redesign`:
+
+- **Step 1 (Fonts, tokens, container, header, footer, `DESIGN.md`)**:
+  - Updated `DESIGN.md` and `client/src/styles/tokens.css` to the flight-recorder palette (`#EEF0F2` / `#14181D` `--bg`, `#FFFFFF` / `#1C2229` `--surface`, `#15191E` / `#E8ECF0` `--text`, `--recorder` `#B23C00` / `#FF7A33`, `--ok` `#17703A` / `#3FCF77`, `--warn` `#7A4E00` / `#F2B233`, `--down` `#B3121B` / `#FF6B6F`), `1120 px` shared container, `6 px`/`10 px` radii, shadow removal, underlined links, `--text`/`--bg` primary CTA, and type scale (`13 / 15 / 18 / 24 / 40` with `font-stretch: 85%` display headlines).
+  - Installed `@fontsource-variable/instrument-sans` (`wdth.css` axis) and `@fontsource/ibm-plex-mono` (`400`/`500`/`600`), rebuilt `AppHeader.jsx` (recorder mark, pill-free `Live` status, `Docs` link, theme switch), added `AppFooter.jsx` crediting `MidunP` (`midbxy70@gmail.com`), and added author metadata in `package.json` and `README.md`.
+- **Step 2 (`Tape` component, Overview redesign, `/docs` walkthrough)**:
+  - Implemented pure tested `tapeMath.js` (`timeToPositionPct`, `computeTapeLatencyScale`, `computeTickHeightRatio`, `buildTapeModel`, `getSharedAxisTicks`) with `4` unit tests (`client/tests/tapeMath.test.js`).
+  - Built `Tape.jsx` (shared-axis green latency ticks, full-height red failure bars, blank missing intervals, hover/focus deploy diamonds with edge-clamped SHA tooltip, `200 ms` slide-in animation on new live SSE ticks, screen-reader summaries, and instant check tick hover callback `onHoverTick`).
+  - Rebuilt `OverviewPage.jsx` with unboxed condensed headline + suspect attribution, shared `-30m / -20m / -10m / now` (`< 640 px`: `-10m / -5m / now`) axis header aligned to `<Tape>` rows fetching 30-min `/checks` & `/deploys` + live SSE appends, and cardless-heading `Incidents` panel.
+  - Added alternating scroll-down `/docs` walkthrough (`DocsPage.jsx`) with interactive cadence, live `<Tape>`, HMAC webhook payload copy, and `buildFrame` replay models.
+- **Verification & Remaining Queued Steps**:
+  - `npm run lint`, `npm run format:check`, `npm run build`, and `npm test` (`56` server tests in `12` files + `15` client tests in `5` files) passed cleanly.
+  - Remaining on `redesign`: Step 3 (`IncidentPage` 7/5 split + exact aligned Tape/Scrubber/LatencyChart with `--recorder` playhead), Step 4 (`ServicePage` `Edit service` reveal + `Add service` 2-col 520 px form without spinners), and Step 5 (1440 px / 375 px light & dark outage critique + updated `README.md` screenshots).

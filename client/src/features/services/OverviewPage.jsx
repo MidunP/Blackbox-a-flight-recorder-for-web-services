@@ -2,24 +2,32 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   formatDuration,
+  formatExactTime,
   formatIncidentListDate,
-  formatRelativeCheck,
   formatServiceMetric,
 } from '../../api/format.js';
-import { fetchIncidents } from '../../api/incidents.js';
-import { fetchServices } from '../../api/services.js';
+import { fetchIncident, fetchIncidents } from '../../api/incidents.js';
+import { fetchServiceChecks, fetchServiceDeploys, fetchServices } from '../../api/services.js';
 import { useDelayedLoading } from '../../api/useDelayedLoading.js';
 import { useLiveEvents } from '../../api/useLiveEvents.js';
 import { AppHeader } from '../../components/AppHeader.jsx';
 import headerStyles from '../../components/AppHeader.module.css';
 import { LiveBanner } from '../../components/LiveBanner.jsx';
 import { ListSkeleton } from '../../components/Skeleton.jsx';
-import { Sparkline } from '../../components/Sparkline.jsx';
 import { StatusMark } from '../../components/StatusMark.jsx';
+import { Tape } from '../../components/Tape.jsx';
+import {
+  computeTapeLatencyScale,
+  DESKTOP_WINDOW_MINUTES,
+  getSharedAxisTicks,
+  MOBILE_WINDOW_MINUTES,
+} from '../../components/tapeMath.js';
 import { buildSummary } from './buildSummary.js';
+import { updateHistory } from './liveHistory.js';
 import styles from './OverviewPage.module.css';
 
 const STATE_ORDER = { down: 0, failing: 1, unknown: 2, healthy: 3 };
+const HISTORY_FETCH_WINDOW_MS = DESKTOP_WINDOW_MINUTES * 60_000;
 
 function sortServiceIds(services) {
   return [...services]
@@ -31,28 +39,44 @@ function sortServiceIds(services) {
     .map((svc) => svc.id);
 }
 
-function compactTarget(rawUrl) {
-  try {
-    const parsed = new URL(rawUrl);
-    return `${parsed.host}${parsed.pathname === '/' ? '' : parsed.pathname}`;
-  } catch {
-    return rawUrl;
-  }
+function useCompactTapeWindow() {
+  const [compact, setCompact] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(max-width: 639px)').matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mql = window.matchMedia('(max-width: 639px)');
+    const onChange = (event) => setCompact(event.matches);
+    setCompact(mql.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
+
+  return compact ? MOBILE_WINDOW_MINUTES : DESKTOP_WINDOW_MINUTES;
 }
 
 export function OverviewPage() {
   const [services, setServices] = useState([]);
   const [displayOrder, setDisplayOrder] = useState([]);
+  const [checksByService, setChecksByService] = useState({});
+  const [deploysByService, setDeploysByService] = useState({});
   const [incidents, setIncidents] = useState([]);
-  const [filter, setFilter] = useState('all');
+  const [activeIncidentDetail, setActiveIncidentDetail] = useState(null);
+  const [newTickByService, setNewTickByService] = useState({});
+  const [hoveredTickByService, setHoveredTickByService] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [announcement, setAnnouncement] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
 
+  const windowMinutes = useCompactTapeWindow();
   const pointerInsideRef = useRef(false);
   const previousStatesRef = useRef(new Map());
   const servicesRef = useRef(services);
+  const activeOpenIdRef = useRef(null);
 
   useEffect(() => {
     servicesRef.current = services;
@@ -66,16 +90,48 @@ export function OverviewPage() {
     }
     setError(null);
     try {
+      const to = new Date();
+      const from = new Date(to.getTime() - HISTORY_FETCH_WINDOW_MS);
+
       const [serviceList, incidentList] = await Promise.all([
         fetchServices(signal),
         fetchIncidents({ limit: 10 }, signal),
       ]);
+
+      const historyEntries = await Promise.all(
+        serviceList.map(async (svc) => {
+          const [svcChecks, svcDeploys] = await Promise.all([
+            fetchServiceChecks(svc.id, { from, to }, signal),
+            fetchServiceDeploys(svc.id, { from, to }, signal),
+          ]);
+          return [svc.id, svcChecks, svcDeploys];
+        }),
+      );
+
+      const nextChecks = {};
+      const nextDeploys = {};
+      for (const [id, svcChecks, svcDeploys] of historyEntries) {
+        nextChecks[id] = svcChecks;
+        nextDeploys[id] = svcDeploys;
+      }
+
       const nextMap = new Map();
       for (const svc of serviceList) {
         nextMap.set(svc.id, svc.state);
       }
       previousStatesRef.current = nextMap;
+
+      const openIncident = incidentList.find((inc) => inc.status === 'open') ?? null;
+      activeOpenIdRef.current = openIncident?.id ?? null;
+      const openDetail = openIncident ? await fetchIncident(openIncident.id, signal) : null;
+
+      setNowMs(Date.now());
       setServices(serviceList);
+      setChecksByService(nextChecks);
+      setDeploysByService(nextDeploys);
+      setIncidents(incidentList);
+      setActiveIncidentDetail(openDetail);
+
       if (!pointerInsideRef.current) {
         setDisplayOrder(sortServiceIds(serviceList));
       } else {
@@ -86,7 +142,6 @@ export function OverviewPage() {
           return [...kept, ...missing];
         });
       }
-      setIncidents(incidentList);
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') {
         return;
@@ -110,88 +165,147 @@ export function OverviewPage() {
     return () => clearInterval(id);
   }, []);
 
-  const handleEvent = useCallback((eventName, payload) => {
-    if (!payload) return;
-
-    if (eventName === 'service.created' && payload.service) {
-      const created = { ...payload.service, recentChecks: [] };
-      previousStatesRef.current.set(created.id, created.state);
-      setServices((prev) => [...prev.filter((s) => s.id !== created.id), created]);
-      setDisplayOrder((prev) =>
-        pointerInsideRef.current
-          ? [...prev, created.id]
-          : sortServiceIds([...servicesRef.current, created]),
-      );
+  const refreshActiveIncident = useCallback(async (incidentId) => {
+    if (!incidentId) {
+      setActiveIncidentDetail(null);
       return;
     }
-
-    if (eventName === 'service.updated' && payload.service) {
-      const updated = payload.service;
-      const prevState = previousStatesRef.current.get(updated.id);
-      if (prevState && prevState !== updated.state) {
-        const label =
-          updated.state === 'healthy'
-            ? 'Healthy'
-            : updated.state === 'failing'
-              ? 'Failing'
-              : updated.state === 'down'
-                ? 'Down'
-                : 'Waiting for first check';
-        setAnnouncement(`${updated.name} is now ${label}`);
-      }
-      previousStatesRef.current.set(updated.id, updated.state);
-
-      setServices((prev) => {
-        const next = prev.map((svc) =>
-          svc.id === updated.id ? { ...updated, recentChecks: svc.recentChecks ?? [] } : svc,
-        );
-        if (!pointerInsideRef.current) {
-          setDisplayOrder(sortServiceIds(next));
-        }
-        return next;
-      });
-      return;
-    }
-
-    if (eventName === 'service.deleted' && payload.serviceId) {
-      previousStatesRef.current.delete(payload.serviceId);
-      setServices((prev) => prev.filter((s) => s.id !== payload.serviceId));
-      setDisplayOrder((prev) => prev.filter((id) => id !== payload.serviceId));
-      setIncidents((prev) => prev.filter((inc) => inc.serviceId !== payload.serviceId));
-      return;
-    }
-
-    if (eventName === 'check.recorded' && payload.service && payload.check) {
-      const updated = payload.service;
-      setServices((prev) =>
-        prev.map((svc) => {
-          if (svc.id !== updated.id) return svc;
-          const nextChecks = [...(svc.recentChecks ?? []), payload.check].slice(-20);
-          return { ...updated, recentChecks: nextChecks };
-        }),
-      );
-      return;
-    }
-
-    if (
-      (eventName === 'incident.opened' || eventName === 'incident.resolved') &&
-      payload.incident
-    ) {
-      const nextInc = {
-        ...payload.incident,
-        serviceName: payload.service?.name ?? payload.incident.serviceName,
-      };
-      setIncidents((prev) => {
-        const filtered = prev.filter((i) => i.id !== nextInc.id);
-        return [nextInc, ...filtered]
-          .sort((a, b) => {
-            if (a.status !== b.status) return a.status === 'open' ? -1 : 1;
-            return new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime();
-          })
-          .slice(0, 10);
-      });
+    try {
+      const detail = await fetchIncident(incidentId);
+      setActiveIncidentDetail(detail);
+    } catch {
+      // Non-fatal; next reconnect or reload catches up.
     }
   }, []);
+
+  const handleEvent = useCallback(
+    (eventName, payload) => {
+      if (!payload) return;
+
+      if (eventName === 'service.created' && payload.service) {
+        const created = payload.service;
+        previousStatesRef.current.set(created.id, created.state);
+        setServices((prev) => [...prev.filter((s) => s.id !== created.id), created]);
+        setChecksByService((prev) => ({ ...prev, [created.id]: [] }));
+        setDeploysByService((prev) => ({ ...prev, [created.id]: [] }));
+        setDisplayOrder((prev) =>
+          pointerInsideRef.current
+            ? [...prev, created.id]
+            : sortServiceIds([...servicesRef.current, created]),
+        );
+        return;
+      }
+
+      if (eventName === 'service.updated' && payload.service) {
+        const updated = payload.service;
+        const prevState = previousStatesRef.current.get(updated.id);
+        if (prevState && prevState !== updated.state) {
+          const label =
+            updated.state === 'healthy'
+              ? 'Healthy'
+              : updated.state === 'failing'
+                ? 'Failing'
+                : updated.state === 'down'
+                  ? 'Down'
+                  : 'Waiting for first check';
+          setAnnouncement(`${updated.name} is now ${label}`);
+        }
+        previousStatesRef.current.set(updated.id, updated.state);
+
+        setServices((prev) => {
+          const next = prev.map((svc) => (svc.id === updated.id ? updated : svc));
+          if (!pointerInsideRef.current) {
+            setDisplayOrder(sortServiceIds(next));
+          }
+          return next;
+        });
+        return;
+      }
+
+      if (eventName === 'service.deleted' && payload.serviceId) {
+        const removedId = payload.serviceId;
+        previousStatesRef.current.delete(removedId);
+        setServices((prev) => prev.filter((s) => s.id !== removedId));
+        setDisplayOrder((prev) => prev.filter((id) => id !== removedId));
+        setChecksByService((prev) => {
+          const next = { ...prev };
+          delete next[removedId];
+          return next;
+        });
+        setDeploysByService((prev) => {
+          const next = { ...prev };
+          delete next[removedId];
+          return next;
+        });
+        setIncidents((prev) => prev.filter((inc) => inc.serviceId !== removedId));
+        setActiveIncidentDetail((prev) => (prev?.serviceId === removedId ? null : prev));
+        return;
+      }
+
+      if (eventName === 'check.recorded' && payload.service && payload.check) {
+        const updated = payload.service;
+        const now = Date.now();
+        setNowMs(now);
+        setServices((prev) => prev.map((svc) => (svc.id === updated.id ? updated : svc)));
+        setChecksByService((prev) => ({
+          ...prev,
+          [updated.id]: updateHistory(
+            prev[updated.id] ?? [],
+            payload.check,
+            'at',
+            now - HISTORY_FETCH_WINDOW_MS,
+            now + 5000,
+          ),
+        }));
+        setNewTickByService((prev) => ({ ...prev, [updated.id]: payload.check.id }));
+        return;
+      }
+
+      if (eventName === 'deploy.recorded' && payload.deploy) {
+        const dep = payload.deploy;
+        const now = Date.now();
+        setNowMs(now);
+        setDeploysByService((prev) => ({
+          ...prev,
+          [dep.serviceId]: updateHistory(
+            prev[dep.serviceId] ?? [],
+            dep,
+            'deployedAt',
+            now - HISTORY_FETCH_WINDOW_MS,
+            now + 5000,
+          ),
+        }));
+        if (activeOpenIdRef.current) {
+          void refreshActiveIncident(activeOpenIdRef.current);
+        }
+        return;
+      }
+
+      if (
+        (eventName === 'incident.opened' || eventName === 'incident.resolved') &&
+        payload.incident
+      ) {
+        const nextInc = {
+          ...payload.incident,
+          serviceName: payload.service?.name ?? payload.incident.serviceName,
+        };
+        setIncidents((prev) => {
+          const filtered = prev.filter((i) => i.id !== nextInc.id);
+          const merged = [nextInc, ...filtered]
+            .sort((a, b) => {
+              if (a.status !== b.status) return a.status === 'open' ? -1 : 1;
+              return new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime();
+            })
+            .slice(0, 10);
+          const openInc = merged.find((i) => i.status === 'open') ?? null;
+          activeOpenIdRef.current = openInc?.id ?? null;
+          void refreshActiveIncident(openInc?.id ?? null);
+          return merged;
+        });
+      }
+    },
+    [refreshActiveIncident],
+  );
 
   const handleReconnect = useCallback(() => {
     void loadAll(undefined, { background: true });
@@ -218,36 +332,19 @@ export function OverviewPage() {
     return ordered;
   }, [services, displayOrder]);
 
-  const issueCount = useMemo(
-    () => orderedServices.filter((s) => s.state === 'down' || s.state === 'failing').length,
-    [orderedServices],
-  );
-  const healthyCount = useMemo(
-    () => orderedServices.filter((s) => s.state === 'healthy').length,
-    [orderedServices],
-  );
+  const windowEndMs = nowMs;
+  const windowStartMs = windowEndMs - windowMinutes * 60_000;
+  const sharedAxisTicks = useMemo(() => getSharedAxisTicks(windowMinutes), [windowMinutes]);
 
-  const visibleServices = useMemo(() => {
-    if (filter === 'issues') {
-      return orderedServices.filter((s) => s.state === 'down' || s.state === 'failing');
-    }
-    if (filter === 'healthy') {
-      return orderedServices.filter((s) => s.state === 'healthy');
-    }
-    return orderedServices;
-  }, [orderedServices, filter]);
+  const sharedMaxLatency = useMemo(() => {
+    const allChecks = Object.values(checksByService).flat();
+    return computeTapeLatencyScale(allChecks);
+  }, [checksByService]);
 
-  const summary = buildSummary(orderedServices, nowMs);
-  const activeOpenIncident = incidents.find((inc) => inc.status === 'open') ?? null;
+  const summary = buildSummary(orderedServices, nowMs, {
+    activeIncident: activeIncidentDetail,
+  });
   const showTopAddButton = !loading && !error && orderedServices.length > 0;
-
-  const summaryAccentClass = orderedServices.some((s) => s.state === 'down')
-    ? styles.summaryDown
-    : orderedServices.some((s) => s.state === 'failing')
-      ? styles.summaryWarn
-      : orderedServices.some((s) => s.state === 'healthy')
-        ? styles.summaryOk
-        : styles.summaryNeutral;
 
   return (
     <>
@@ -272,8 +369,8 @@ export function OverviewPage() {
         {showSkeleton && <ListSkeleton rows={3} />}
 
         {!loading && error && (
-          <section className={styles.errorState} role="alert">
-            <p className={styles.stateMessage}>
+          <section className={styles.emptyInline} role="alert">
+            <p className={styles.emptyCopy}>
               Couldn&apos;t load services. Check that the server is running.
             </p>
             <button type="button" className={styles.primaryAction} onClick={() => void loadAll()}>
@@ -283,65 +380,50 @@ export function OverviewPage() {
         )}
 
         {!loading && !error && orderedServices.length === 0 && (
-          <section className={styles.emptyState}>
-            <p className={styles.stateMessage}>No services yet. Add a URL to start recording.</p>
-            <Link to="/services/new" className={styles.primaryAction}>
-              Add service
-            </Link>
+          <section className={styles.emptyInline}>
+            <p className={styles.emptyCopy}>No services yet. Add a URL to start recording.</p>
+            <div className={styles.emptyActions}>
+              <Link to="/services/new" className={styles.primaryAction}>
+                Add service
+              </Link>
+              <Link to="/docs" className={styles.inlineLink}>
+                How Blackbox works
+              </Link>
+            </div>
           </section>
         )}
 
         {!loading && !error && orderedServices.length > 0 && (
           <>
             {summary && (
-              <section className={`${styles.summaryCard} ${summaryAccentClass}`}>
-                <div className={styles.summaryCopy}>
-                  <h1 className={styles.summaryTitle}>{summary.title}</h1>
-                  {summary.subtitle && <p className={styles.summarySubtitle}>{summary.subtitle}</p>}
-                </div>
-                {activeOpenIncident && (
-                  <Link to={`/incidents/${activeOpenIncident.id}`} className={styles.incidentJump}>
-                    Inspect active incident ›
-                  </Link>
+              <header className={styles.summaryHeader}>
+                <h1 className={styles.summaryTitle}>{summary.title}</h1>
+                {summary.baseSubtitle && (
+                  <p className={styles.summarySubtitle}>
+                    {summary.baseSubtitle}
+                    {summary.suspectSha && (
+                      <>
+                        {' '}
+                        Suspect deploy <span className="mono">{summary.suspectSha}</span>,{' '}
+                        {summary.suspectWhen}.
+                      </>
+                    )}
+                    {summary.incidentId && (
+                      <>
+                        {' '}
+                        <Link to={`/incidents/${summary.incidentId}`} className={styles.inlineLink}>
+                          Inspect incident
+                        </Link>
+                      </>
+                    )}
+                  </p>
                 )}
-              </section>
+              </header>
             )}
-
-            <div className={styles.sectionTop}>
-              <h2 className={styles.sectionHeading}>Services</h2>
-              {orderedServices.length > 1 && (
-                <div className={styles.filterGroup} role="group" aria-label="Filter services">
-                  <button
-                    type="button"
-                    className={`${styles.filterButton} ${filter === 'all' ? styles.filterActive : ''}`}
-                    aria-pressed={filter === 'all'}
-                    onClick={() => setFilter('all')}
-                  >
-                    All ({orderedServices.length})
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.filterButton} ${filter === 'issues' ? styles.filterActive : ''}`}
-                    aria-pressed={filter === 'issues'}
-                    onClick={() => setFilter('issues')}
-                  >
-                    Issues ({issueCount})
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.filterButton} ${filter === 'healthy' ? styles.filterActive : ''}`}
-                    aria-pressed={filter === 'healthy'}
-                    onClick={() => setFilter('healthy')}
-                  >
-                    Healthy ({healthyCount})
-                  </button>
-                </div>
-              )}
-            </div>
 
             <section
               aria-label="Monitored services"
-              className={styles.surfaceGroup}
+              className={styles.panel}
               onMouseEnter={() => {
                 pointerInsideRef.current = true;
               }}
@@ -350,61 +432,96 @@ export function OverviewPage() {
                 setDisplayOrder(sortServiceIds(servicesRef.current));
               }}
             >
-              {visibleServices.length === 0 ? (
-                <p className={styles.noIncidents}>No services match this filter.</p>
-              ) : (
-                visibleServices.map((service) => (
-                  <Link
-                    key={service.id}
-                    to={`/services/${service.id}`}
-                    className={styles.serviceRow}
-                  >
-                    <span className={styles.statusCell}>
-                      <StatusMark state={service.state} compact pill />
+              <div className={styles.axisHeader} aria-hidden="true">
+                <span className={styles.axisLabelName}>Services</span>
+                <span className={styles.axisMetricSpacer} />
+                <div className={styles.axisTrack}>
+                  {sharedAxisTicks.map((tick, idx) => (
+                    <span
+                      key={tick.label}
+                      className={`${styles.axisTick} ${
+                        idx === 0
+                          ? styles.axisTickStart
+                          : idx === sharedAxisTicks.length - 1
+                            ? styles.axisTickEnd
+                            : ''
+                      }`}
+                      style={
+                        idx > 0 && idx < sharedAxisTicks.length - 1
+                          ? { left: `${tick.xPct}%` }
+                          : undefined
+                      }
+                    >
+                      {tick.label}
                     </span>
-                    <span className={styles.serviceIdentity}>
-                      <span
-                        className={styles.serviceName}
+                  ))}
+                </div>
+              </div>
+
+              {orderedServices.map((service) => {
+                const hoveredTick = hoveredTickByService[service.id] ?? null;
+                const metricText = hoveredTick
+                  ? hoveredTick.ok
+                    ? `${formatExactTime(hoveredTick.at)} · ${hoveredTick.latencyMs} ms`
+                    : `${formatExactTime(hoveredTick.at)} · ${
+                        hoveredTick.errorType === 'unexpected_status'
+                          ? `HTTP ${hoveredTick.statusCode ?? '?'}`
+                          : (hoveredTick.errorType ?? 'fail').replace(/_/g, ' ')
+                      }`
+                  : formatServiceMetric(service);
+                const metricIsDown = hoveredTick ? !hoveredTick.ok : Boolean(service.lastErrorType);
+
+                return (
+                  <div key={service.id} className={styles.serviceRow}>
+                    <div className={styles.identityCell}>
+                      <StatusMark state={service.state} showWord={false} />
+                      <Link
+                        to={`/services/${service.id}`}
+                        className={styles.rowLink}
                         title={`${service.name} (${service.url})`}
                       >
                         {service.name}
-                      </span>
-                      <span className={`${styles.serviceTarget} tabular`} title={service.url}>
-                        {compactTarget(service.url)} · every {service.intervalSec}s
-                      </span>
-                    </span>
-                    <span className={styles.sparkCell}>
-                      <Sparkline checks={service.recentChecks} state={service.state} />
-                    </span>
+                      </Link>
+                    </div>
+
                     <span
-                      className={`${styles.serviceMetric} ${service.lastErrorType ? styles.metricDown : ''} tabular`}
+                      className={`${styles.metricCell} ${metricIsDown ? styles.metricDown : ''}`}
                     >
-                      {formatServiceMetric(service)}
+                      {metricText}
                     </span>
-                    <span className={`${styles.serviceChecked} tabular`}>
-                      {formatRelativeCheck(service.lastCheckedAt, nowMs)}
-                    </span>
-                    <span className={styles.chevron} aria-hidden="true">
-                      ›
-                    </span>
-                  </Link>
-                ))
-              )}
+
+                    <div className={styles.tapeCell}>
+                      <Tape
+                        checks={checksByService[service.id] ?? service.recentChecks ?? []}
+                        deploys={deploysByService[service.id] ?? []}
+                        windowStartMs={windowStartMs}
+                        windowEndMs={windowEndMs}
+                        windowMinutes={windowMinutes}
+                        maxLatencyMs={sharedMaxLatency}
+                        newTickId={newTickByService[service.id] ?? null}
+                        onHoverTick={(tick) =>
+                          setHoveredTickByService((prev) =>
+                            prev[service.id] === tick ? prev : { ...prev, [service.id]: tick },
+                          )
+                        }
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </section>
 
             <section aria-labelledby="recent-incidents-heading">
-              <div className={styles.sectionTop}>
-                <h2 id="recent-incidents-heading" className={styles.sectionHeading}>
-                  Recent incidents
-                </h2>
-              </div>
-              <div className={styles.surfaceGroup}>
+              <h2 id="recent-incidents-heading" className={styles.sectionHeading}>
+                Incidents
+              </h2>
+              <div className={styles.panel}>
                 {incidents.length === 0 ? (
                   <p className={styles.noIncidents}>No incidents recorded yet.</p>
                 ) : (
                   incidents.map((inc) => (
                     <Link key={inc.id} to={`/incidents/${inc.id}`} className={styles.incidentRow}>
-                      <span className={`${styles.incidentTime} tabular`}>
+                      <span className={styles.incidentTime}>
                         {formatIncidentListDate(inc.startedAt, nowMs)}
                       </span>
                       <span className={styles.incidentService} title={inc.serviceName ?? ''}>
@@ -413,17 +530,12 @@ export function OverviewPage() {
                       <span className={styles.incidentError}>{inc.firstError}</span>
                       <span
                         className={`${
-                          inc.status === 'open'
-                            ? styles.incidentStatusOpen
-                            : styles.incidentStatusResolved
+                          inc.status === 'open' ? styles.incidentOpen : styles.incidentResolved
                         } tabular`}
                       >
                         {inc.status === 'open'
                           ? 'ongoing'
                           : `resolved · ${formatDuration(inc.startedAt, inc.resolvedAt)}`}
-                      </span>
-                      <span className={styles.chevron} aria-hidden="true">
-                        ›
                       </span>
                     </Link>
                   ))

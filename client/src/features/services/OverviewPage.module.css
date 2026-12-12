@@ -1,186 +1,105 @@
 .page {
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-4) var(--space-3) var(--space-6);
+  padding: var(--space-4) var(--page-gutter) var(--space-6);
 }
 
-.summaryCard {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-3);
-  margin-bottom: var(--space-4);
-  background-color: var(--surface);
-  border: 1px solid var(--separator);
-  border-left-width: 4px;
-  border-radius: var(--radius-group);
-  box-shadow: var(--shadow-surface);
-  transition: border-color var(--duration-state) var(--ease-out);
-}
-
-.summaryOk {
-  border-left-color: var(--ok);
-}
-
-.summaryWarn {
-  border-left-color: var(--warn);
-}
-
-.summaryDown {
-  border-left-color: var(--down);
-}
-
-.summaryNeutral {
-  border-left-color: var(--separator-strong);
-}
-
-.summaryCopy {
-  min-width: 0;
+.summaryHeader {
+  margin: var(--space-2) 0 var(--space-4);
+  display: grid;
+  gap: 8px;
 }
 
 .summaryTitle {
   margin: 0;
-  font-size: var(--text-summary-size);
-  line-height: var(--text-summary-line);
+  font-size: var(--text-40);
+  line-height: var(--line-40);
   font-weight: 600;
-  letter-spacing: -0.025em;
+  font-stretch: 85%;
+  letter-spacing: -0.02em;
+  color: var(--text);
 }
 
 .summarySubtitle {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-section-size);
-  line-height: var(--text-section-line);
-  color: var(--text-secondary);
-}
-
-.incidentJump {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--separator-strong);
-  background-color: var(--surface-subtle);
-  color: var(--down);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color var(--duration-interaction) var(--ease-out);
-}
-
-.incidentJump:hover {
-  background-color: var(--down-bg);
-}
-
-.sectionTop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin: var(--space-4) 0 var(--space-2);
-}
-
-.sectionHeading {
   margin: 0;
-  font-size: var(--text-section-size);
-  line-height: var(--text-section-line);
-  font-weight: 600;
-}
-
-.filterGroup {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-control);
-  background-color: var(--surface-inset);
-}
-
-.filterButton {
-  padding: 5px 11px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
+  font-size: var(--text-15);
+  line-height: var(--line-15);
   color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--text-secondary-size);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color var(--duration-interaction) var(--ease-out),
-    color var(--duration-interaction) var(--ease-out),
-    border-color var(--duration-interaction) var(--ease-out);
 }
 
-.filterButton:hover:not(.filterActive) {
+.inlineLink {
   color: var(--text);
-  background-color: var(--surface-hover);
+  font-weight: 500;
 }
 
-.filterActive {
+.panel {
   background-color: var(--surface);
-  color: var(--accent);
-  border-color: var(--accent);
-  box-shadow: var(--shadow-segment);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--radius-panel);
 }
 
-.surfaceGroup {
-  background-color: var(--surface);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-group);
-  box-shadow: var(--shadow-surface);
-  overflow: hidden;
+.panel > :first-child {
+  border-top-left-radius: calc(var(--radius-panel) - 1px);
+  border-top-right-radius: calc(var(--radius-panel) - 1px);
 }
 
-.emptyState,
-.errorState {
-  background-color: var(--surface);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-group);
-  box-shadow: var(--shadow-surface);
-  padding: var(--space-4) var(--space-3);
+.panel > :last-child {
+  border-bottom-left-radius: calc(var(--radius-panel) - 1px);
+  border-bottom-right-radius: calc(var(--radius-panel) - 1px);
 }
 
-.stateMessage {
-  margin: 0 0 var(--space-3);
-  color: var(--text);
-}
-
-.primaryAction {
-  display: inline-flex;
+.axisHeader {
+  display: grid;
+  grid-template-columns: minmax(170px, 230px) 136px minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
-  padding: 10px 16px;
-  border: none;
-  border-radius: var(--radius-control);
-  background-color: var(--accent);
-  color: var(--accent-text);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: opacity var(--duration-interaction) var(--ease-out);
+  gap: var(--space-3);
+  padding: 10px var(--space-3);
+  border-bottom: 1px solid var(--separator);
+  font-size: var(--text-13);
+  line-height: var(--line-13);
+  color: var(--text-secondary);
 }
 
-.primaryAction:hover {
-  opacity: 0.9;
+.axisLabelName {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.axisTrack {
+  position: relative;
+  height: 18px;
+}
+
+.axisTick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.axisTickStart {
+  left: 0;
+  transform: none;
+}
+
+.axisTickEnd {
+  left: auto;
+  right: 0;
+  transform: none;
 }
 
 .serviceRow {
+  position: relative;
   display: grid;
-  grid-template-columns: 124px minmax(0, 1fr) 96px 96px 124px 18px;
+  grid-template-columns: minmax(170px, 230px) 136px minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3);
   padding: 14px var(--space-3);
-  text-decoration: none;
   border-bottom: 1px solid var(--separator);
-  transition: background-color var(--duration-interaction) var(--ease-out);
 }
 
 .serviceRow:last-child {
@@ -191,64 +110,75 @@
   background-color: var(--surface-hover);
 }
 
-.serviceIdentity {
+.identityCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  display: grid;
-  gap: 2px;
 }
 
-.serviceName {
-  display: block;
-  font-weight: 600;
+.rowLink {
+  font-size: var(--text-15);
+  line-height: var(--line-15);
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.serviceTarget {
-  display: block;
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 16px;
-  font-family: var(--font-mono);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.rowLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
 }
 
-.serviceMetric {
+.rowLink:focus-visible {
+  outline: none;
+}
+
+.rowLink:focus-visible::after {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.metricCell {
   text-align: right;
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-13);
+  line-height: var(--line-13);
+  color: var(--text-secondary);
   white-space: nowrap;
 }
 
 .metricDown {
   color: var(--down);
+  font-weight: 500;
 }
 
-.serviceChecked {
-  text-align: right;
-  color: var(--text-secondary);
-  font-size: var(--text-secondary-size);
-  line-height: var(--text-secondary-line);
-  white-space: nowrap;
+.tapeCell {
+  min-width: 0;
 }
 
-.chevron {
-  color: var(--text-secondary);
-  text-align: right;
+.sectionHeading {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-18);
+  line-height: var(--line-18);
   font-weight: 600;
+  color: var(--text);
 }
 
 .incidentRow {
   display: grid;
-  grid-template-columns: 126px minmax(0, 1fr) auto auto 18px;
+  grid-template-columns: 120px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--space-3);
-  padding: 14px var(--space-3);
+  padding: 12px var(--space-3);
   text-decoration: none;
   border-bottom: 1px solid var(--separator);
-  transition: background-color var(--duration-interaction) var(--ease-out);
 }
 
 .incidentRow:last-child {
@@ -260,104 +190,149 @@
 }
 
 .incidentTime {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-13);
+  line-height: var(--line-13);
   color: var(--text-secondary);
-  font-size: var(--text-secondary-size);
   white-space: nowrap;
 }
 
 .incidentService {
-  font-weight: 600;
+  font-size: var(--text-15);
+  line-height: var(--line-15);
+  font-weight: 500;
+  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .incidentError {
-  color: var(--text-secondary);
-  font-size: var(--text-secondary-size);
   font-family: var(--font-mono);
-  white-space: nowrap;
-}
-
-.incidentStatusOpen {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background-color: var(--down-bg);
-  color: var(--down);
-  font-weight: 600;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.incidentStatusResolved {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-13);
+  line-height: var(--line-13);
   color: var(--text-secondary);
-  font-size: var(--text-secondary-size);
   white-space: nowrap;
+}
+
+.incidentOpen {
+  font-size: var(--text-13);
+  line-height: var(--line-13);
+  font-weight: 600;
+  color: var(--down);
+  white-space: nowrap;
+}
+
+.incidentResolved {
+  font-size: var(--text-13);
+  line-height: var(--line-13);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.emptyInline {
+  padding: var(--space-4);
+  background-color: var(--surface);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--radius-panel);
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.emptyCopy {
+  margin: 0;
+  color: var(--text);
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.primaryAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  border: none;
+  border-radius: var(--radius-control);
+  background-color: var(--text);
+  color: var(--bg);
+  font: inherit;
+  font-size: var(--text-13);
+  line-height: var(--line-13);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.primaryAction:hover {
+  opacity: 0.88;
 }
 
 .noIncidents {
   padding: var(--space-3);
   margin: 0;
   color: var(--text-secondary);
-  font-size: var(--text-secondary-size);
+  font-size: var(--text-13);
+  line-height: var(--line-13);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 639px) {
   .summaryTitle {
-    font-size: 26px;
-    line-height: 32px;
+    font-size: 32px;
+    line-height: 36px;
+  }
+
+  .axisHeader {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .axisMetricSpacer {
+    display: none;
   }
 
   .serviceRow {
-    grid-template-columns: auto minmax(0, 1fr) 16px;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      'status metric chev'
-      'name checked chev'
-      'spark spark spark';
-    gap: 4px var(--space-2);
+      'name metric'
+      'tape tape';
+    gap: 8px var(--space-2);
   }
 
-  .statusCell {
-    grid-area: status;
-  }
-
-  .serviceIdentity {
+  .identityCell {
     grid-area: name;
   }
 
-  .sparkCell {
-    grid-area: spark;
-    margin-top: 4px;
-  }
-
-  .serviceMetric {
+  .metricCell {
     grid-area: metric;
-    text-align: right;
   }
 
-  .serviceChecked {
-    grid-area: checked;
-    text-align: right;
-  }
-
-  .chevron {
-    grid-area: chev;
+  .tapeCell {
+    grid-area: tape;
   }
 
   .incidentRow {
-    grid-template-columns: minmax(0, 1fr) auto 16px;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      'service status chev'
-      'time err chev';
+      'service status'
+      'time err';
     gap: 4px var(--space-2);
-  }
-
-  .incidentTime {
-    grid-area: time;
   }
 
   .incidentService {
     grid-area: service;
+  }
+
+  .incidentTime {
+    grid-area: time;
   }
 
   .incidentError {
@@ -365,8 +340,9 @@
     text-align: right;
   }
 
-  .incidentStatusOpen,
-  .incidentStatusResolved {
+  .incidentOpen,
+  .incidentResolved {
     grid-area: status;
+    text-align: right;
   }
 }
