@@ -121,4 +121,4 @@ Work completed:
 
 - npm test passed 55 server and 9 client tests, including the scheduler restart scenario. Lint, production build and formatting passed.
 - Manual failure drills, a clean README-only setup and browser verification of the revised UI remain open. The review focused on check execution, API data flow, live metrics, replay and demo selection. It did not audit every line or dependency.
-- Next reliability test to add is an interrupted recovery write. Service state and incident resolution are separate writes. Simulate a stop between them and verify the stored incident converges after restart.
+- A concurrent change in 31cb4cf added interrupted recovery handling and a regression test. Rechecking a5432f1 passed 56 server and 9 client tests. The test seeds a healthy service with a stale open incident and verifies that a subsequent successful check resolves it.
