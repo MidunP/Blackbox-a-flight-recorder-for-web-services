@@ -59,3 +59,9 @@
 - **Choice**: Compute `suspectDeploy` and `precedingDeploys` in `getIncidentById` from `[startedAt - 30m, startedAt]` using pure `selectSuspectDeploys()` instead of storing a foreign key on `Incident`.
 - **Alternative**: Snapshotting `suspectDeployId` when an incident opens.
 - **Reason**: Computing on read ensures late-arriving deploy webhooks still surface on the incident without backfill jobs.
+
+## Batched overview sparklines and `GET /api/services/:id/deploys`
+
+- **Choice**: Return the trailing 20 `recentChecks` per service in `GET /api/services` via a single aggregation, and add `GET /api/services/:id/deploys?from&to` for range-selected service charts.
+- **Alternative**: Issuing N+1 `/checks` calls from the overview page or omitting deploy markers on the service latency chart.
+- **Reason**: Keeps initial overview load to two parallel requests while updating sparklines in-place from SSE `check.recorded` events, and gives the service chart exact deploy markers for `[from, to]`.

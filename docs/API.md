@@ -36,7 +36,7 @@ Write routes (`POST`, `PATCH`, `DELETE`) require header `x-admin-key` matching `
 
 ### `GET /api/services`
 
-Lists all monitored services sorted with `down` and `failing` services first, then alphabetically.
+Lists all monitored services sorted with `down` and `failing` services first, then alphabetically, including up to the trailing 20 `recentChecks` per service for overview sparklines.
 
 ### `POST /api/services` (admin)
 
@@ -57,6 +57,10 @@ Deletes a service and its recorded checks.
 ### `GET /api/services/:id/checks?from&to`
 
 Returns check results for the service within `[from, to]` (defaults to the trailing 24 hours), sorted ascending by `at`.
+
+### `GET /api/services/:id/deploys?from&to`
+
+Returns deploy records for the service within `[from, to]` (defaults to the trailing 24 hours), sorted ascending by `deployedAt`.
 
 ## Incidents
 

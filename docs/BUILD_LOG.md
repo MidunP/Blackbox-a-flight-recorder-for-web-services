@@ -70,3 +70,19 @@ Work completed:
 - Verification:
   - `npm test`: 9 test files, 45 tests passing.
   - Live smoke run (`demo-target` + `server` + `mongod` + `simulateBadDeploy.js`): confirmed `401` on bad signature, simulated bad deploy webhook (`c794e98a`), 3 scheduled failure intervals, and `GET /api/incidents/:id` returning `suspectDeploy.commitSha === 'c794e98a'`.
+
+## 2026-12-12 — Phase 4: Interface
+
+Prompt:
+
+> Continue the next phase but build very strongly
+
+Work completed:
+
+- Added `GET /api/services/:id/deploys?from&to` (sharing `resolveTimeRange` with checks) and batched trailing 20 `recentChecks` per service into `GET /api/services`.
+- Installed `react-router-dom` and built design tokens + base components (`StatusMark` SVG geometry + word + color, `Sparkline` and `LatencyChart` SVGs breaking line on failed checks + deploy markers + accessible data list, non-pulsing `ListSkeleton` after 300 ms, `LiveBanner`, and `ServiceForm` with blur/submit validation, focus-first-error, and `sessionStorage`-only admin key).
+- Built `OverviewPage` (empty/all-well/down/error/delayed-loading states, pointer-safe row order freeze, polite `aria-live` state changes, live SSE updates + reconnect refetch), `ServiceFormPage`, `ServicePage` (range selector, uptime/median latency, chart + deploy markers, incidents, settings, name-confirmed delete), and `IncidentPage` (exact timestamps, suspect deploy + preceding deploys).
+- Added unit tests for client formatting/metrics/validation in `client/tests/format.test.js` and expanded `server/tests/services.test.js`.
+- Verification:
+  - `npm test`: 9 server files (45 tests) + 1 client file (3 tests) = 48 tests passing; `vite build` passed (66 modules); `eslint .` and `prettier --check .` clean.
+  - Headless Chrome CDP verification across live `vite` + `server` + `demo-target` + `mongod`: verified empty state, error state + Try again recovery, `"All 2 services are operational"`, focus-first-error validation, live SSE outage + Incident suspect deploy (`a1f9c3e`), `Tab`+`Enter` keyboard flow, name-gated delete, 200% zoom (`640px`), and zero horizontal scroll at `375 px` across all screens with 0 browser exceptions.
