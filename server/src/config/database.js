@@ -1,0 +1,87 @@
+import mongoose from 'mongoose';
+
+/**
+ * Connects Mongoose to MongoDB with a short selection timeout.
+ * @param {string} uri
+ */
+export async function connectDatabase(uri) {
+  await mongoose.connect(uri, {
+    serverSelectionTimeoutMS: 5000,
+  });
+}
+
+/**
+ * Disconnects the active Mongoose connection.
+ */
+export async function disconnectDatabase() {
+  if (mongoose.connection.readyState !== 0) {
+    await mongoose.disconnect();
+  }
+}
+
+/**
+ * Verifies live database connectivity by pinging the MongoDB server.
+ * @returns {Promise<boolean>}
+ */
+export async function pingDatabase() {
+  if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) {
+    return false;
+  }
+  try {
+    await mongoose.connection.db.admin().ping();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Connects to MongoDB and retries in the background on failure so the HTTP process stays alive.
+ * @param {string} uri
+ * @param {{ info: Function, warn: Function, error: Function }} log
+ * @param {number} [retryMs]
+ * @returns {{ stop: () => void }}
+ */
+export function startDatabaseConnectionLoop(uri, log, retryMs = 5000) {
+  let stopped = false;
+  let timerId = null;
+
+  mongoose.connection.on('disconnected', () => {
+    log.warn('MongoDB disconnected');
+  });
+
+  mongoose.connection.on('error', (err) => {
+    log.error('MongoDB connection error', { message: err.message });
+  });
+
+  async function attempt() {
+    if (stopped) {
+      return;
+    }
+    try {
+      await connectDatabase(uri);
+      log.info('MongoDB connected');
+    } catch (err) {
+      log.error('MongoDB connection failed; retrying', {
+        message: err instanceof Error ? err.message : String(err),
+        retryMs,
+      });
+      if (!stopped) {
+        timerId = setTimeout(attempt, retryMs);
+        timerId.unref();
+      }
+    }
+  }
+
+  void attempt();
+
+  return {
+    stop() {
+      stopped = true;
+      if (timerId) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+    },
+  };
+}
