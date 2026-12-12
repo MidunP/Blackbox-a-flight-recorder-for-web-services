@@ -65,3 +65,9 @@
 - **Choice**: Return the trailing 20 `recentChecks` per service in `GET /api/services` via a single aggregation, and add `GET /api/services/:id/deploys?from&to` for range-selected service charts.
 - **Alternative**: Issuing N+1 `/checks` calls from the overview page or omitting deploy markers on the service latency chart.
 - **Reason**: Keeps initial overview load to two parallel requests while updating sparklines in-place from SSE `check.recorded` events, and gives the service chart exact deploy markers for `[from, to]`.
+
+## Deterministic pure `buildFrame(events, time)` replay reconstruction
+
+- **Choice**: Return normalized `events` (`deploy`, `check`, `incident_opened`, `incident_resolved`) plus `initialState` from `GET /api/incidents/:id/replay`, and reconstruct state at any timestamp via pure `buildFrame(events, time)` with deterministic tie-breaking (`deploy < check < incident_opened < incident_resolved`).
+- **Alternative**: Precomputing replay frames on the server or storing snapshots per check.
+- **Reason**: Pure client-side reconstruction supports arbitrary forward/backward scrubbing, speed multipliers (`1×`, `10×`, `60×`), and keyboard stepping without extra network calls, while sharing exact transition logic verified against stored MongoDB records.

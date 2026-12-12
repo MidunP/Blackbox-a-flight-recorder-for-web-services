@@ -86,3 +86,19 @@ Work completed:
 - Verification:
   - `npm test`: 9 server files (45 tests) + 1 client file (3 tests) = 48 tests passing; `vite build` passed (66 modules); `eslint .` and `prettier --check .` clean.
   - Headless Chrome CDP verification across live `vite` + `server` + `demo-target` + `mongod`: verified empty state, error state + Try again recovery, `"All 2 services are operational"`, focus-first-error validation, live SSE outage + Incident suspect deploy (`a1f9c3e`), `Tab`+`Enter` keyboard flow, name-gated delete, 200% zoom (`640px`), and zero horizontal scroll at `375 px` across all screens with 0 browser exceptions.
+
+## 2026-12-12 — Phase 5: Replay
+
+Prompt:
+
+> proceed phase 5
+
+Work completed:
+
+- Added `server/src/services/replayService.js` and `GET /api/incidents/:id/replay` returning `[startedAt - 30m, resolvedAt ?? now]` checks, deploys, `initialState`, `checksRetentionExpired`, and tie-broken chronological `events`.
+- Added pure `buildFrame(events, time, options)` and `sortReplayEvents` in `client/src/features/replay/buildFrame.js` with unit tests (`client/tests/buildFrame.test.js`) and full-stack stored-record replay integration test (`server/tests/replay.test.js`).
+- Added `IncidentReplay` (`IncidentReplay.jsx` + `IncidentReplay.module.css`) integrated into `IncidentPage.jsx` with Play/Pause, `1×`/`10×`/`60×` speed selector, track deploy/failure SVG markers, `aria-valuetext` announcing time and state, keyboard navigation (`Space`, `ArrowLeft`/`ArrowRight`, `Home`, `End`), synchronised `LatencyChart` playhead, and highlighted clickable event list.
+- Verification:
+  - Caught and fixed backward `ArrowLeft` stalling on equal-timestamp events (`check` + `incident_opened`) by stepping to strictly earlier/later timestamps.
+  - `npm test`: 10 server files (47 tests) + 2 client files (6 tests) = 53 tests passing; `vite build` (69 modules), `eslint .`, and `prettier --check .` clean.
+  - Headless Chrome CDP verification at `375 px`: verified `ArrowRight`/`ArrowLeft` stepping across all 9 timeline events, `Home`/`End` jumps, `Space` Play/Pause toggle, `aria-valuetext` updates, zero overflow, and `0` browser exceptions.

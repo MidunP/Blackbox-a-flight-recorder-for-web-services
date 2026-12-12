@@ -72,6 +72,10 @@ Lists incidents ordered with `open` incidents first and newest `startedAt` first
 
 Returns a single incident (`400 INVALID_ID` on malformed ID, `404 INCIDENT_NOT_FOUND` if missing) with its service summary (`null` if deleted), plus `suspectDeploy` and `precedingDeploys` computed on read across `[startedAt - 30m, startedAt]`.
 
+### `GET /api/incidents/:id/replay`
+
+Returns the reconstructed replay payload for `[startedAt - 30m, resolvedAt ?? now]` containing `incident`, `windowStart`, `windowEnd`, `checksRetentionExpired`, `initialState` (from the latest check prior to `windowStart`), `checks`, `deploys`, and chronologically sorted `events`.
+
 ## Deploys
 
 ### `POST /api/deploys` (HMAC signature)
