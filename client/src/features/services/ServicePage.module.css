@@ -1,0 +1,222 @@
+.page {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-3) var(--space-6);
+}
+
+.backLink {
+  display: inline-block;
+  margin-bottom: var(--space-2);
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.headerText {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-line);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.urlText {
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-secondary-size);
+  line-height: var(--text-secondary-line);
+  overflow-wrap: anywhere;
+}
+
+.rangeBar {
+  display: inline-flex;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-control);
+  background-color: var(--surface);
+  overflow: hidden;
+  margin-bottom: var(--space-3);
+}
+
+.rangeButton {
+  padding: 6px 12px;
+  border: none;
+  border-right: 1px solid var(--separator);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--text-secondary-size);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duration-interaction) var(--ease-out);
+}
+
+.rangeButton:last-child {
+  border-right: none;
+}
+
+.rangeActive {
+  background-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.panel {
+  background-color: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-group);
+  padding: var(--space-3);
+}
+
+.metricsRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--separator);
+}
+
+.metricLabel {
+  display: block;
+  color: var(--text-secondary);
+  font-size: var(--text-secondary-size);
+  line-height: var(--text-secondary-line);
+}
+
+.metricValue {
+  display: block;
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-line);
+  font-weight: 600;
+}
+
+.sectionHeading {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-section-size);
+  line-height: var(--text-section-line);
+  font-weight: 600;
+}
+
+.listGroup {
+  background-color: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-group);
+  overflow: hidden;
+}
+
+.incidentRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  text-decoration: none;
+  border-bottom: 1px solid var(--separator);
+}
+
+.incidentRow:last-child {
+  border-bottom: none;
+}
+
+.incidentRow:hover {
+  background-color: var(--surface-hover);
+}
+
+.emptyText {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--text-secondary-size);
+}
+
+.deletePanel {
+  background-color: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-group);
+  padding: var(--space-3);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.deleteCopy {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-secondary-size);
+}
+
+.deleteInput {
+  width: 100%;
+  max-width: 340px;
+  padding: 10px 12px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-control);
+  background-color: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.deleteButton {
+  justify-self: start;
+  padding: 10px 18px;
+  border: 1px solid var(--down);
+  border-radius: var(--radius-control);
+  background-color: var(--down);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.deleteButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.errorText {
+  margin: 0;
+  color: var(--down);
+  font-size: var(--text-secondary-size);
+}
+
+.retryButton {
+  padding: 10px 16px;
+  border: none;
+  border-radius: var(--radius-control);
+  background-color: var(--accent);
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.openBadge {
+  color: var(--down);
+  font-weight: 600;
+  font-size: var(--text-secondary-size);
+}
+
+.resolvedBadge {
+  color: var(--text-secondary);
+  font-size: var(--text-secondary-size);
+}
+
+@media (max-width: 560px) {
+  .metricsRow {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+}
