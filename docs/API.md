@@ -29,3 +29,31 @@ Verifies live database connectivity by pinging MongoDB.
 ```
 
 - **503 Service Unavailable**: Returned with `code: "DATABASE_UNAVAILABLE"` when MongoDB is disconnected or unreachable.
+
+## Services
+
+Write routes (`POST`, `PATCH`, `DELETE`) require header `x-admin-key` matching `ADMIN_KEY`.
+
+### `GET /api/services`
+
+Lists all monitored services sorted with `down` and `failing` services first, then alphabetically.
+
+### `POST /api/services` (admin)
+
+Creates a monitored service after validating input (`10 <= intervalSec <= 3600`, `100 <= timeoutMs < intervalSec * 1000`, `100 <= expectedStatus <= 599`) and checking the URL against SSRF rules.
+
+### `GET /api/services/:id`
+
+Returns a single monitored service (`400 INVALID_ID` on malformed ID, `404 SERVICE_NOT_FOUND` if missing).
+
+### `PATCH /api/services/:id` (admin)
+
+Partially updates service fields while preserving `timeoutMs < intervalSec * 1000` against existing stored values and re-validating any updated URL.
+
+### `DELETE /api/services/:id` (admin)
+
+Deletes a service and its recorded checks.
+
+### `GET /api/services/:id/checks?from&to`
+
+Returns check results for the service within `[from, to]` (defaults to the trailing 24 hours), sorted ascending by `at`.

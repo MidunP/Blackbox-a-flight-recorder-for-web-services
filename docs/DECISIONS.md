@@ -22,4 +22,16 @@
 
 - **Choice**: Run MongoDB in a local Docker container (`mongo:7`) for development, while tests run against `mongodb-memory-server`.
 - **Alternative**: Installing native `mongod` or relying solely on Atlas.
-- **Reason**: Native `mongod` is not installed on the development machine, while Docker lets us run a real MongoDB instance locally and test failure cases (such as `/api/health` returning `503` when stopped) cleanly.
+- **Reason**: Native `mongod` is not installed on the development machine, while Docker lets us run a real MongoDB instance locally and test failure cases (such as `/api/health` returning `503` when stopped) cleanly. (Note: when Docker Desktop daemon is unavailable in shell, we verified local development using the cached `mongod 7.0.24` binary from `mongodb-memory-server` bound to `.data/mongo`.)
+
+## SSRF guard and DNS rebinding prevention
+
+- **Choice**: Resolve DNS once via `dns.lookup(..., { all: true, verbatim: true })`, reject if any returned IP falls into private/loopback/link-local/CGNAT/reserved/IPv4-mapped IPv6 ranges, and pass a custom `createPinnedLookup` to `http.request`/`https.request` with `agent: false` and no redirect following.
+- **Alternative**: Using `fetch()` without IP pinning, or relying on `req.setTimeout` alone.
+- **Reason**: Validating DNS and connecting separately is vulnerable to DNS rebinding (TOCTOU). Pinning the resolved IP in `lookup` (handling Node 20+ `autoSelectFamily` `{ all: true }` callbacks) ensures the socket connects only to the validated IP, `agent: false` avoids stale keep-alive reuse, and an overall wall-clock timer enforces `timeoutMs` even on slow-drip responses.
+
+## Atomic scheduler claiming
+
+- **Choice**: Select up to `10 - inFlight.size` due services ordered by `nextCheckAt` and claim each with `findOneAndUpdate({ _id, nextCheckAt: { $lte: now } }, { $set: { nextCheckAt: nextRun } })`, discarding results if the service no longer exists when the check finishes.
+- **Alternative**: Locking services in memory or querying and updating in two separate steps.
+- **Reason**: Database-level atomic compare-and-set prevents duplicate checks for a due service and ensures deleting a service mid-check leaves no orphaned checks.

@@ -24,3 +24,16 @@ Work completed:
 ## 2026-12-12 — Phase 1: Services and checks
 
 Started Phase 1: service model, CRUD + Zod validation, admin key middleware, SSRF/DNS-rebinding URL guard, HTTP checker + scheduler, and demo target.
+
+Work completed:
+
+- Added Mongoose `Service` (`nextCheckAt` index) and `Check` (`{ serviceId, at }` + 30-day TTL on `at`) models.
+- Added constant-time `requireAdmin` middleware (`x-admin-key`), Zod validation helpers (`validateBody`, `validateQuery`, `validateObjectIdParam`), and Mongoose error mapping in `errorHandler.js`.
+- Built `urlGuard.js` blocking non-HTTP(S) protocols, embedded credentials, IPv4/IPv6 private/loopback/link-local/CGNAT/IPv4-mapped ranges, split-DNS records, and DNS rebinding via `createPinnedLookup`.
+- Built `servicesService.js`, `servicesController.js`, and `servicesRoutes.js` for service CRUD and `/api/services/:id/checks`.
+- Built `checker.js` (no redirects, pinned lookup, wall-clock `timeoutMs`) and `scheduler.js` (1s loop, atomic `findOneAndUpdate` claim, concurrency cap 10, error isolation, discard on mid-check delete).
+- Built `demo-target` (`GET /health`, `POST /break` supporting `error` and `timeout` modes, `POST /heal`).
+- Verification:
+  - Caught and fixed a shutdown race in `scheduler.js` where `stopped` discarded already-completed in-flight checks before `recordCheckResult`.
+  - `npm test`: 5 test files, 25 tests passing (`urlGuard.test.js`, `env.test.js`, `health.test.js`, `services.test.js`, `scheduler.test.js`).
+  - Live end-to-end smoke test against local `mongod` + `server` + `demo-target` verified 200 healthy (`4ms`), scheduled 250ms timeout (`ok: false, status: null, errorType: 'timeout', 305ms`), and healed recovery (`200`, `4ms`).
