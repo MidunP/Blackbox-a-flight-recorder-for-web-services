@@ -1,5 +1,6 @@
 import express from 'express';
 import { createEventBus } from './lib/eventBus.js';
+import { requireDatabase } from './middleware/requireDatabase.js';
 import { createDeploysRouter } from './routes/deploysRoutes.js';
 import { createEventsRouter } from './routes/eventsRoutes.js';
 import { healthRouter } from './routes/healthRoutes.js';
@@ -25,13 +26,17 @@ export function createApp(options = {}) {
   app.locals.eventBus = eventBus;
 
   // Mount deploy webhooks before express.json() so HMAC verification reads raw socket bytes.
-  app.use('/api/deploys', createDeploysRouter({ webhookSecret: options.webhookSecret, eventBus }));
+  app.use(
+    '/api/deploys',
+    requireDatabase,
+    createDeploysRouter({ webhookSecret: options.webhookSecret, eventBus }),
+  );
 
   app.use(express.json({ limit: '1mb' }));
 
   app.use('/api/health', healthRouter);
-  app.use('/api/services', createServicesRouter({ ...options, eventBus }));
-  app.use('/api/incidents', incidentsRouter);
+  app.use('/api/services', requireDatabase, createServicesRouter({ ...options, eventBus }));
+  app.use('/api/incidents', requireDatabase, incidentsRouter);
   app.use('/api/events', createEventsRouter(eventBus));
 
   app.use(notFoundHandler);

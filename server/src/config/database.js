@@ -46,19 +46,36 @@ export async function pingDatabase() {
 export function startDatabaseConnectionLoop(uri, log, retryMs = 5000) {
   let stopped = false;
   let timerId = null;
+  let connecting = false;
 
-  mongoose.connection.on('disconnected', () => {
-    log.warn('MongoDB disconnected');
-  });
-
-  mongoose.connection.on('error', (err) => {
-    log.error('MongoDB connection error', { message: err.message });
-  });
-
-  async function attempt() {
-    if (stopped) {
+  function scheduleRetry() {
+    if (stopped || timerId || connecting) {
       return;
     }
+    timerId = setTimeout(() => {
+      timerId = null;
+      void attempt();
+    }, retryMs);
+    timerId.unref();
+  }
+
+  function handleDisconnected() {
+    log.warn('MongoDB disconnected');
+    scheduleRetry();
+  }
+
+  function handleError(err) {
+    log.error('MongoDB connection error', { message: err.message });
+  }
+
+  mongoose.connection.on('disconnected', handleDisconnected);
+  mongoose.connection.on('error', handleError);
+
+  async function attempt() {
+    if (stopped || connecting || mongoose.connection.readyState === 1) {
+      return;
+    }
+    connecting = true;
     try {
       await connectDatabase(uri);
       log.info('MongoDB connected');
@@ -67,9 +84,10 @@ export function startDatabaseConnectionLoop(uri, log, retryMs = 5000) {
         message: err instanceof Error ? err.message : String(err),
         retryMs,
       });
-      if (!stopped) {
-        timerId = setTimeout(attempt, retryMs);
-        timerId.unref();
+    } finally {
+      connecting = false;
+      if (!stopped && mongoose.connection.readyState !== 1) {
+        scheduleRetry();
       }
     }
   }
@@ -79,6 +97,8 @@ export function startDatabaseConnectionLoop(uri, log, retryMs = 5000) {
   return {
     stop() {
       stopped = true;
+      mongoose.connection.off('disconnected', handleDisconnected);
+      mongoose.connection.off('error', handleError);
       if (timerId) {
         clearTimeout(timerId);
         timerId = null;

@@ -173,6 +173,7 @@ export function createScheduler(options = {}) {
   let stopped = false;
   let tickRunning = false;
   let intervalId = null;
+  let dbUnavailableLogged = false;
 
   async function runServiceCheck(service) {
     try {
@@ -191,7 +192,15 @@ export function createScheduler(options = {}) {
       return;
     }
     if (mongoose.connection.readyState !== 1) {
+      if (!dbUnavailableLogged) {
+        logger.warn('Database unavailable; scheduler pausing checks until reconnected');
+        dbUnavailableLogged = true;
+      }
       return;
+    }
+    if (dbUnavailableLogged) {
+      logger.info('Database reconnected; scheduler resuming checks');
+      dbUnavailableLogged = false;
     }
 
     tickRunning = true;

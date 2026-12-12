@@ -85,7 +85,7 @@ export async function executeCheck(service, options = {}) {
           if (!res.complete) {
             finish({
               ok: false,
-              statusCode: res.statusCode ?? null,
+              statusCode: timedOut ? null : (res.statusCode ?? null),
               errorType: timedOut ? 'timeout' : 'network_error',
             });
           }

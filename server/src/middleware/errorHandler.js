@@ -46,6 +46,16 @@ export function errorHandler(err, _req, res, _next) {
     return;
   }
 
+  if (
+    err instanceof mongoose.Error.MongooseServerSelectionError ||
+    (err instanceof Error && err.name === 'MongoNetworkError')
+  ) {
+    res
+      .status(503)
+      .json(formatErrorPayload('DATABASE_UNAVAILABLE', 'Database connection is unavailable'));
+    return;
+  }
+
   if (err instanceof SyntaxError && 'status' in err && err.status === 400) {
     res.status(400).json(formatErrorPayload('INVALID_JSON', 'Malformed JSON request body'));
     return;
