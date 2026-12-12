@@ -66,7 +66,16 @@ Lists incidents ordered with `open` incidents first and newest `startedAt` first
 
 ### `GET /api/incidents/:id`
 
-Returns a single incident (`400 INVALID_ID` on malformed ID, `404 INCIDENT_NOT_FOUND` if missing) with its service summary (`null` if deleted).
+Returns a single incident (`400 INVALID_ID` on malformed ID, `404 INCIDENT_NOT_FOUND` if missing) with its service summary (`null` if deleted), plus `suspectDeploy` and `precedingDeploys` computed on read across `[startedAt - 30m, startedAt]`.
+
+## Deploys
+
+### `POST /api/deploys` (HMAC signature)
+
+Verifies `x-blackbox-signature` (or `x-hub-signature-256`) as `sha256=<hex>` over the raw request body using `DEPLOY_WEBHOOK_SECRET` in constant time (`401 INVALID_SIGNATURE` if invalid).
+
+- **201 Created**: First delivery stores the deploy (`{ deploy, duplicate: false }`) and emits `deploy.recorded` over SSE.
+- **200 OK**: Duplicate `{ serviceId, commitSha, deployedAt }` delivery returns `{ deploy, duplicate: true }` without storing a duplicate.
 
 ## Events
 

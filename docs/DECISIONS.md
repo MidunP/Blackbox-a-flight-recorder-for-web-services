@@ -47,3 +47,15 @@
 - **Choice**: Use a lightweight per-instance `createEventBus()` broadcasting over `GET /api/events` (`text/event-stream`) with `: ping` heartbeats and clean connection teardown on shutdown.
 - **Alternative**: WebSockets (`ws`) or polling only.
 - **Reason**: Updates flow strictly server-to-client, SSE works over standard HTTP with native browser `EventSource` reconnection, and injecting `eventBus` per app avoids shared module-level state across test suites.
+
+## Raw-body HMAC verification before JSON parsing
+
+- **Choice**: Mount `/api/deploys` with `express.raw({ type: '*/*' })` before global `express.json()`, verify `sha256=` HMAC in constant time over the exact `Buffer`, and parse JSON only after signature verification succeeds.
+- **Alternative**: Running `express.json()` first with a `verify` callback or hashing `JSON.stringify(req.body)`.
+- **Reason**: Re-serializing JSON alters whitespace and key ordering, breaking valid signatures; verifying before `express.json()` also rejects unauthenticated malformed payloads with `401` rather than `400`.
+
+## Read-time suspect deploy calculation
+
+- **Choice**: Compute `suspectDeploy` and `precedingDeploys` in `getIncidentById` from `[startedAt - 30m, startedAt]` using pure `selectSuspectDeploys()` instead of storing a foreign key on `Incident`.
+- **Alternative**: Snapshotting `suspectDeployId` when an incident opens.
+- **Reason**: Computing on read ensures late-arriving deploy webhooks still surface on the incident without backfill jobs.

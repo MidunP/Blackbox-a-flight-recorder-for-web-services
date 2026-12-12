@@ -53,3 +53,20 @@ Work completed:
 - Verification:
   - `npm test`: 7 test files, 37 tests passing (including TDD unit tests, demo-target 3-fail/2-heal lifecycle, partial unique index race test, crash-before-incident + scheduler restart recovery, and live SSE stream frame assertions).
   - Live end-to-end smoke run (`demo-target` + `server` + local `mongod` + `/api/events`): breaking target opened 1 incident (`HTTP 500`), healing resolved it, and SSE delivered the exact event sequence.
+
+## 2026-12-12 — Phase 3: Deploys
+
+Prompt:
+
+> once phase 2 is dsone move to phase 3 ensure 2-3 goes well and end to end completed
+
+Work completed:
+
+- Added pure `selectSuspectDeploys` in `server/src/domain/suspectDeploys.js` with boundary unit tests (`0m`, `30m`, `30m + 1ms`, `after startedAt`, multi-deploy ordering, service isolation) in `server/tests/suspectDeploys.test.js`.
+- Added `Deploy` model (`unique { serviceId, commitSha, deployedAt }`), constant-time raw-body HMAC helpers (`signatures.js`), `verifyWebhookSignature` middleware, `deploysService.js` (`201` on new, `200` duplicate no-op on repeat), `deploysController.js`, and `deploysRoutes.js`.
+- Mounted `/api/deploys` before global `express.json()` so HMAC checks inspect exact wire bytes first (`401` on invalid signature/whitespace tamper, `503` if unconfigured).
+- Updated `incidentsService.getIncidentById` to compute `suspectDeploy` and `precedingDeploys` on read, and `servicesService.deleteService` to remove associated deploys.
+- Added clearly labelled `[SIMULATED DEMO]` script (`demo-target/src/simulateBadDeploy.js`, `npm run demo:bad-deploy`) and sample CI workflow (`docs/github-actions-deploy.yml`).
+- Verification:
+  - `npm test`: 9 test files, 45 tests passing.
+  - Live smoke run (`demo-target` + `server` + `mongod` + `simulateBadDeploy.js`): confirmed `401` on bad signature, simulated bad deploy webhook (`c794e98a`), 3 scheduled failure intervals, and `GET /api/incidents/:id` returning `suspectDeploy.commitSha === 'c794e98a'`.
