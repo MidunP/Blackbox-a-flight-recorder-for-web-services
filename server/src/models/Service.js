@@ -55,6 +55,10 @@ const serviceSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    failureFirstError: {
+      type: String,
+      default: null,
+    },
     nextCheckAt: {
       type: Date,
       required: true,

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AppError } from '../lib/errors.js';
 import { resolveAndValidateTarget } from '../lib/urlGuard.js';
 import { Check } from '../models/Check.js';
+import { Incident } from '../models/Incident.js';
 import { Service } from '../models/Service.js';
 
 const DEFAULT_CHECK_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -168,7 +169,7 @@ export async function deleteService(id) {
   if (!deleted) {
     throw new AppError(404, 'SERVICE_NOT_FOUND', 'Service not found');
   }
-  await Check.deleteMany({ serviceId: id });
+  await Promise.all([Check.deleteMany({ serviceId: id }), Incident.deleteMany({ serviceId: id })]);
 }
 
 /**

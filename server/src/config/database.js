@@ -8,6 +8,7 @@ export async function connectDatabase(uri) {
   await mongoose.connect(uri, {
     serverSelectionTimeoutMS: 5000,
   });
+  await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).init()));
 }
 
 /**

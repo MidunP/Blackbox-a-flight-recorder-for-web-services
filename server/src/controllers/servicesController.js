@@ -12,6 +12,8 @@ import {
  * @param {{ allowPrivateTargets?: boolean, lookupFn?: Function }} [options]
  */
 export function createServicesController(options = {}) {
+  const { eventBus } = options;
+
   return {
     async list(_req, res) {
       const services = await listServices();
@@ -25,16 +27,19 @@ export function createServicesController(options = {}) {
 
     async create(req, res) {
       const service = await createService(req.validatedBody, options);
+      eventBus?.publish('service.created', { service });
       res.status(201).json({ service });
     },
 
     async update(req, res) {
       const service = await updateService(req.params.id, req.validatedBody, options);
+      eventBus?.publish('service.updated', { service });
       res.json({ service });
     },
 
     async remove(req, res) {
       await deleteService(req.params.id);
+      eventBus?.publish('service.deleted', { serviceId: req.params.id });
       res.status(204).end();
     },
 

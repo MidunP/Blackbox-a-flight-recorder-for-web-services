@@ -1,19 +1,23 @@
 import { createApp } from './app.js';
 import { disconnectDatabase, startDatabaseConnectionLoop } from './config/database.js';
 import { loadEnvFileIfPresent, parseEnv } from './config/env.js';
+import { createEventBus } from './lib/eventBus.js';
 import { logger } from './lib/logger.js';
 import { createScheduler } from './scheduler/scheduler.js';
 
 loadEnvFileIfPresent();
 const env = parseEnv();
 
+const eventBus = createEventBus();
 const app = createApp({
   adminKey: env.ADMIN_KEY,
   allowPrivateTargets: env.ALLOW_PRIVATE_TARGETS,
+  eventBus,
 });
 const dbLoop = startDatabaseConnectionLoop(env.MONGODB_URI, logger);
 const scheduler = createScheduler({
   allowPrivateTargets: env.ALLOW_PRIVATE_TARGETS,
+  eventBus,
   logger,
 });
 scheduler.start();
@@ -30,6 +34,7 @@ async function shutdown(signal) {
   logger.info('Shutting down server', { signal });
   dbLoop.stop();
   await scheduler.stop();
+  eventBus.closeAll();
   server.close(async () => {
     await disconnectDatabase();
     process.exit(0);

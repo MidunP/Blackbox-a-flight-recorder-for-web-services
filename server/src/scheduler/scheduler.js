@@ -1,6 +1,9 @@
 import mongoose from 'mongoose';
+import { evaluateCheckTransition } from '../domain/incidentState.js';
 import { Check } from '../models/Check.js';
 import { Service } from '../models/Service.js';
+import { ensureOpenIncident, resolveOpenIncident } from '../services/incidentsService.js';
+import { serializeCheck, serializeService } from '../services/servicesService.js';
 import { executeCheck } from './checker.js';
 
 export const MAX_CONCURRENT_CHECKS = 10;
@@ -37,24 +40,56 @@ export async function claimDueServices(limit, now = new Date()) {
 }
 
 /**
- * Persists a check result only if the service still exists, discarding deleted targets.
+ * Applies state transitions, stores check results, opens/resolves incidents, and emits SSE events.
+ * Discards the check if the service was deleted mid-check.
  * @param {import('mongoose').Types.ObjectId | string} serviceId
  * @param {{ at: Date, ok: boolean, statusCode: number | null, latencyMs: number, errorType: string | null }} result
+ * @param {{ eventBus?: ReturnType<import('../lib/eventBus.js').createEventBus> }} [options]
  */
-export async function recordCheckResult(serviceId, result) {
-  const updatedService = await Service.findOneAndUpdate(
-    { _id: serviceId },
-    {
-      $set: {
-        lastCheckedAt: result.at,
-        lastLatencyMs: result.latencyMs,
-        lastErrorType: result.errorType,
-      },
-    },
-    { returnDocument: 'after' },
-  ).lean();
+export async function recordCheckResult(serviceId, result, options = {}) {
+  const { eventBus } = options;
 
-  if (!updatedService) {
+  let previousState = null;
+  let updatedService = null;
+  let transition = null;
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const current = await Service.findById(serviceId).lean();
+    if (!current) {
+      return null;
+    }
+
+    previousState = current.state;
+    transition = evaluateCheckTransition(current, result);
+
+    updatedService = await Service.findOneAndUpdate(
+      {
+        _id: serviceId,
+        state: current.state,
+        failStreak: current.failStreak,
+        successStreak: current.successStreak,
+      },
+      {
+        $set: {
+          state: transition.nextState,
+          failStreak: transition.failStreak,
+          successStreak: transition.successStreak,
+          failureStart: transition.failureStart,
+          failureFirstError: transition.failureFirstError,
+          lastCheckedAt: result.at,
+          lastLatencyMs: result.latencyMs,
+          lastErrorType: result.errorType,
+        },
+      },
+      { returnDocument: 'after' },
+    ).lean();
+
+    if (updatedService) {
+      break;
+    }
+  }
+
+  if (!updatedService || !transition) {
     return null;
   }
 
@@ -72,6 +107,44 @@ export async function recordCheckResult(serviceId, result) {
     return null;
   }
 
+  const serializedService = serializeService(updatedService);
+  const serializedCheck = serializeCheck(check.toObject());
+
+  if (transition.incidentAction?.type === 'ensure_open') {
+    const { incident, created } = await ensureOpenIncident(
+      {
+        serviceId,
+        startedAt: transition.incidentAction.startedAt,
+        detectedAt: transition.incidentAction.detectedAt,
+        firstError: transition.incidentAction.firstError,
+      },
+      updatedService,
+    );
+    if (created) {
+      eventBus?.publish('incident.opened', { incident, service: serializedService });
+    }
+  } else if (transition.incidentAction?.type === 'resolve') {
+    const resolved = await resolveOpenIncident(
+      { serviceId, resolvedAt: transition.incidentAction.resolvedAt },
+      updatedService,
+    );
+    if (resolved) {
+      eventBus?.publish('incident.resolved', { incident: resolved, service: serializedService });
+    }
+  }
+
+  eventBus?.publish('check.recorded', {
+    service: serializedService,
+    check: serializedCheck,
+  });
+
+  if (previousState !== updatedService.state) {
+    eventBus?.publish('service.updated', {
+      service: serializedService,
+      previousState,
+    });
+  }
+
   return check;
 }
 
@@ -82,6 +155,7 @@ export async function recordCheckResult(serviceId, result) {
  *   lookupFn?: Function,
  *   intervalMs?: number,
  *   checkFn?: typeof executeCheck,
+ *   eventBus?: ReturnType<import('../lib/eventBus.js').createEventBus>,
  *   logger?: { info: Function, warn: Function, error: Function }
  * }} [options]
  */
@@ -91,6 +165,7 @@ export function createScheduler(options = {}) {
     lookupFn,
     intervalMs = 1000,
     checkFn = executeCheck,
+    eventBus,
     logger = console,
   } = options;
 
@@ -102,7 +177,7 @@ export function createScheduler(options = {}) {
   async function runServiceCheck(service) {
     try {
       const result = await checkFn(service, { allowPrivateTargets, lookupFn });
-      await recordCheckResult(service._id, result);
+      await recordCheckResult(service._id, result, { eventBus });
     } catch (err) {
       logger.error('Service check execution failed', {
         serviceId: String(service._id),
