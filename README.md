@@ -29,9 +29,9 @@ The preview shows what will count as a failure. Checkout API should return HTTP 
 <details>
 <summary>View the registration form and healthy dashboard</summary>
 
-![Checkout API registration with a ten-second interval and monitoring preview](docs/screenshots/setup.png)
+![Checkout API registration with a ten-second interval and monitoring preview](docs/screenshots/setup-light.png)
 
-![Both monitored services passing their checks before the deployment](docs/screenshots/healthy.png)
+![Both monitored services passing their checks before the deployment](docs/screenshots/healthy-light.png)
 
 </details>
 
@@ -39,35 +39,35 @@ The preview shows what will count as a failure. Checkout API should return HTTP 
 
 The demo sends a signed deployment event and makes Checkout API return HTTP 500. The first failed check changes its status to **Failing**. Blackbox API stays healthy.
 
-![One failing service and one healthy service before the incident threshold](docs/screenshots/failing.png)
+![One failing service and one healthy service before the incident threshold](docs/screenshots/failing-light.png)
 
 The third consecutive failure opens an incident. Blackbox records when the first check failed and when the incident was detected. In this run those timestamps were 20 seconds apart.
 
-![Checkout API down with an ongoing HTTP 500 incident and a link to inspect it](docs/screenshots/outage.png)
+![Checkout API down with an ongoing HTTP 500 incident and a link to inspect it](docs/screenshots/outage-light.png)
 
 ### 3. Investigate the timeline
 
 Choose **Inspect incident**. Jump between **Suspect deploy**, **First failure** and **Detected** to compare their timestamps. The deployment marker gives the developer a change to investigate. Timing alone cannot establish the cause.
 
-![Open incident with replay controls, the suspect commit and the event log](docs/screenshots/replay-live.png)
+![Open incident with replay controls, the suspect commit and the event log](docs/screenshots/replay-live-light.png)
 
 ### 4. Confirm recovery
 
 After the demo endpoint is restored, Blackbox waits for two consecutive successful checks. The incident closed after 40 seconds in this run. Its timeline remains available for replay and JSON export.
 
-![Resolved incident showing the recovery milestone and the retained deployment](docs/screenshots/resolved.png)
+![Resolved incident showing the recovery milestone and the retained deployment](docs/screenshots/resolved-light.png)
 
 <details>
 <summary>Inspect service analytics and mobile layouts</summary>
 
 The service page shows the effect of the outage on uptime and latency. Failed checks appear as gaps in the latency series.
 
-![Checkout API after recovery with its one-hour chart and resolved incident](docs/screenshots/analytics.png)
+![Checkout API after recovery with its one-hour chart and resolved incident](docs/screenshots/analytics-light.png)
 
 At 390 pixels wide, the overview and service pages show the recovered state alongside the incident history.
 
-<img src="docs/screenshots/mobile-dashboard.png" alt="Mobile dashboard with two healthy services" width="310">
-<img src="docs/screenshots/mobile-service.png" alt="Mobile service analytics and resolved HTTP 500 incident" width="310">
+<img src="docs/screenshots/mobile-dashboard-light.png" alt="Mobile dashboard with two healthy services" width="310">
+<img src="docs/screenshots/mobile-service-light.png" alt="Mobile service analytics and resolved HTTP 500 incident" width="310">
 
 </details>
 
@@ -171,7 +171,7 @@ The local suite passed 66 server tests and 21 client tests. Five separate Chrome
 
 Selected lines from the actual test output, formatted for readability with local directory paths removed.
 
-![Vitest output showing 66 server and 21 client tests passing](docs/screenshots/tests.png)
+![Vitest output showing 66 server and 21 client tests passing](docs/screenshots/tests-light.png)
 
 </details>
 
