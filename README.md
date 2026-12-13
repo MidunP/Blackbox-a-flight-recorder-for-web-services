@@ -2,9 +2,7 @@
 
 A flight recorder for web services. Blackbox checks monitored HTTP/HTTPS endpoints on a schedule, opens an incident after three consecutive failures, correlates deploys sent via signed webhooks within the preceding 30 minutes, and lets you replay the sequence.
 
-![Blackbox Overview showing an active outage and healthy service](docs/screenshots/overview.png)
-
-Screenshots use simulated monitoring data. [Run the outage demo](#run-and-demo-steps) or [review the Code0 activities](docs/CODE0.md).
+[Walkthrough](#product-walkthrough) · [Setup](#setup) · [Run the demo](#run-and-demo-steps) · [Tests](#tests-and-checks) · [Code0 reviews](docs/CODE0.md)
 
 ## Problem
 
@@ -20,7 +18,58 @@ When a service goes down, monitoring tools show that checks failed while deploy 
 - Suspect deploy matching within `[startedAt - 30 min, startedAt]` computed on read so late webhooks still count
 - Interactive incident replay (`buildFrame(events, time)`) with play/pause, speed toggles, keyboard stepping, synchronised SVG latency chart, and event list
 
-![Incident page with suspect deploy and synchronised replay scrubber](docs/screenshots/incident-replay.png)
+## Product walkthrough
+
+Two services are monitored every 10 seconds. The screenshots use an isolated database with an hour of simulated healthy checks. The deployment, HTTP 500 responses, incident and recovery came from running the demo against the local app. The ports were assigned at startup.
+
+### 1. Configure the check
+
+The preview shows what will count as a failure. Checkout API should return HTTP 200 within three seconds.
+
+<details>
+<summary>View the registration form and healthy dashboard</summary>
+
+![Checkout API registration with a ten-second interval and monitoring preview](docs/screenshots/setup.png)
+
+![Both monitored services passing their checks before the deployment](docs/screenshots/healthy.png)
+
+</details>
+
+### 2. Watch a failure become an incident
+
+The demo sends a signed deployment event and makes Checkout API return HTTP 500. The first failed check changes its status to **Failing**. Blackbox API stays healthy.
+
+![One failing service and one healthy service before the incident threshold](docs/screenshots/failing.png)
+
+The third consecutive failure opens an incident. Blackbox records when the first check failed and when the incident was detected. In this run those timestamps were 20 seconds apart.
+
+![Checkout API down with an ongoing HTTP 500 incident and a link to inspect it](docs/screenshots/outage.png)
+
+### 3. Investigate the timeline
+
+Choose **Inspect incident**. Jump between **Suspect deploy**, **First failure** and **Detected** to compare their timestamps. The deployment marker gives the developer a change to investigate. Timing alone cannot establish the cause.
+
+![Open incident with replay controls, the suspect commit and the event log](docs/screenshots/replay-live.png)
+
+### 4. Confirm recovery
+
+After the demo endpoint is restored, Blackbox waits for two consecutive successful checks. The incident closed after 40 seconds in this run. Its timeline remains available for replay and JSON export.
+
+![Resolved incident showing the recovery milestone and the retained deployment](docs/screenshots/resolved.png)
+
+<details>
+<summary>Inspect service analytics and mobile layouts</summary>
+
+The service page shows the effect of the outage on uptime and latency. Failed checks appear as gaps in the latency series.
+
+![Checkout API after recovery with its one-hour chart and resolved incident](docs/screenshots/analytics.png)
+
+At 390 pixels wide, the overview and service pages show the recovered state alongside the incident history.
+
+<img src="docs/screenshots/mobile-dashboard.png" alt="Mobile dashboard with two healthy services" width="310">
+<img src="docs/screenshots/mobile-service.png" alt="Mobile service analytics and resolved HTTP 500 incident" width="310">
+
+</details>
 
 ## Stack
 
@@ -30,16 +79,20 @@ When a service goes down, monitoring tools show that checks failed while deploy 
 
 ## Architecture
 
-```text
-React (Vite) ──REST + Server-Sent Events──► Express API ──► MongoDB
-                                              ▲    │
-CI / demo target ──signed deploy webhook──────┘    └──► Scheduler ──► monitored URLs
+```mermaid
+flowchart LR
+    UI[React dashboard] -->|REST| API[Express API]
+    CI[Demo script or CI] -->|Signed webhook| API
+    API <-->|Read and write| DB[(MongoDB)]
+    Worker[Scheduler] -->|HTTP checks| Target[Monitored service]
+    Worker -->|Checks and incidents| DB
+    Worker --> Bus[Event bus]
+    API --> Bus
+    Bus -->|Server-sent events| UI
 ```
 
 - One Node process runs both the Express API and the 1-second check scheduler (`server/src/index.js`).
 - Pure domain rules live in `server/src/domain/` (`incidentState.js`, `suspectDeploys.js`) and `client/src/features/replay/buildFrame.js` with no database or network dependencies.
-
-![Service latency chart with deploy marker and check gaps](docs/screenshots/service.png)
 
 ## Setup
 
@@ -112,6 +165,15 @@ npm run build
 ```
 
 The local suite passed 66 server tests and 21 client tests. Five separate Chrome workflows covered validation, saving edits, filtering, outage recovery and deletion. These browser checks ran manually through Selenium and are outside `npm test`. The first run may download a MongoDB binary.
+
+<details>
+<summary>View the Vitest results from the walkthrough run</summary>
+
+Selected lines from the actual test output, formatted for readability with local directory paths removed.
+
+![Vitest output showing 66 server and 21 client tests passing](docs/screenshots/tests.png)
+
+</details>
 
 See the [engineering review](docs/ENGINEERING_REVIEW.md) for test results and release gates.
 
